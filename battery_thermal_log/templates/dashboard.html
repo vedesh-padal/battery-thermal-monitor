@@ -537,12 +537,21 @@ h2{font-size:15px;line-height:1.25;margin:0;font-weight:650;letter-spacing:-.01e
   const fmtGap = (sec) => sec >= 86400 ? (sec / 86400).toFixed(1) + 'd' : sec >= 3600 ? (sec / 3600).toFixed(1) + 'h' : Math.round(sec / 60) + 'm';
   const fmtRpmShort = (v) => v == null ? '—' : v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v).toString();
   const fmtRpmExact = (v) => v == null ? '—' : Math.round(v) + ' rpm';
+  const stateFlags = (r) => {
+    const st = (r.st || '').trim().toLowerCase();
+    const discharging = st.includes('discharg');
+    const notCharging = st.includes('not charg') || st.includes('not-charg');
+    const full = !notCharging && (st === 'full' || st.includes('fully') || st === 'charged');
+    const charging = !discharging && !notCharging && !full && st.includes('charg');
+    return { st, discharging, notCharging, full, charging };
+  };
   const stateText = (r) => {
-    const st = (r.st || '').toLowerCase();
-    if (st.includes('discharg')) return 'Discharging';
-    if (st.includes('charg')) return 'Charging';
-    if (st === 'full') return 'Full';
-    return cap(st || 'Unknown');
+    const f = stateFlags(r);
+    if (f.discharging) return 'Discharging';
+    if (f.notCharging) return 'Not charging';
+    if (f.full) return 'Full';
+    if (f.charging) return 'Charging';
+    return cap(f.st || 'Unknown');
   };
   const localInputValue = (t) => { const d = new Date(t * 1000); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
   const isoLocal = (t) => {
@@ -1657,16 +1666,15 @@ h2{font-size:15px;line-height:1.25;margin:0;font-weight:650;letter-spacing:-.01e
       ['k-cpu', 'k-gpu', 'k-nvme', 'k-wifi'].forEach((id) => setKpi(id, null, '°C'));
       return;
     }
-    const st = (last.st || '').toLowerCase();
-    const discharging = st.includes('discharg');
-    const charging = !discharging && st.includes('charg');
+    const { st, discharging, charging, notCharging, full } = stateFlags(last);
     const low = discharging && last.s != null && last.s <= 20;
     socEl.innerHTML = last.s == null ? '—' : esc(Math.round(last.s)) + '<span class="soc-unit">%</span>';
     socEl.className = 'soc-big' + (low ? ' low' : '');
     let pillText = 'Unknown', pillClass = 'pill';
     if (charging) { pillText = 'Charging · on AC'; pillClass += ' ac'; }
     else if (discharging) { pillText = low ? 'Low battery · discharging' : 'Discharging · on battery'; if (low) pillClass += ' danger'; }
-    else if (st === 'full') { pillText = last.a ? 'Full · on AC' : 'Full'; pillClass += last.a ? ' ac' : ''; }
+    else if (full) { pillText = last.a ? 'Full · on AC' : 'Full'; pillClass += last.a ? ' ac' : ''; }
+    else if (notCharging) { pillText = 'Not charging' + (last.a ? ' · on AC' : ''); if (last.a) pillClass += ' ac'; }
     else { pillText = cap(st || 'Unknown') + (last.a ? ' · on AC' : ' · on battery'); if (last.a) pillClass += ' ac'; }
     pillEl.textContent = pillText;
     pillEl.className = pillClass;
@@ -1685,7 +1693,9 @@ h2{font-size:15px;line-height:1.25;margin:0;font-weight:650;letter-spacing:-.01e
         ? 'Charging at ' + Math.abs(avgW).toFixed(1) + ' W — about ' + fmtHours((last.fu - last.e) / Math.abs(avgW)) + ' to full.'
         : 'Charging on AC.';
     } else if (last.a) {
-      finding = st === 'full' ? 'Full on AC — nothing draining.' : 'Plugged in — battery is not discharging.';
+      finding = full ? 'Full on AC — nothing draining.' : notCharging ? 'Plugged in — battery is not charging.' : 'Plugged in — battery is not discharging.';
+    } else if (notCharging) {
+      finding = 'Battery is not charging right now.';
     } else {
       finding = 'Battery is not discharging right now.';
     }
@@ -1724,9 +1734,7 @@ h2{font-size:15px;line-height:1.25;margin:0;font-weight:650;letter-spacing:-.01e
     }
     const last = rows[rows.length - 1];
     if (last && last.s != null && last.e != null) {
-      const st = (last.st || '').toLowerCase();
-      const discharging = st.includes('discharg');
-      const charging = !discharging && st.includes('charg');
+      const { discharging, charging } = stateFlags(last);
       const recent = rows.filter((r) => r.t >= last.t - 600 && r.w != null).map((r) => r.w);
       const aw = recent.length ? avg(recent) : last.w;
       if (discharging && aw != null && aw > 0.5) parts.push('projected empty in ~' + fmtHours(last.e / aw) + ' at that rate');

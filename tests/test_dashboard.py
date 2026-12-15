@@ -122,6 +122,12 @@ class DashboardTests(unittest.TestCase):
             self.assertIn("NVMe 1", text)
             self.assertNotIn("NVMe 3b", text)
 
+    def test_template_handles_not_charging_and_fully_charged_states(self):
+        template = dashboard.load_template()
+        self.assertIn("const stateFlags", template)
+        self.assertIn("notCharging", template)
+        self.assertNotIn("if (st.includes('charg')) return 'Charging';", template)
+
     def test_cli_generates_dashboard_and_handles_empty_csv(self):
         with tempfile.TemporaryDirectory() as td:
             data = Path(td) / "data"
