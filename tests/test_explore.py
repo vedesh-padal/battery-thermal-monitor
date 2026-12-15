@@ -248,6 +248,16 @@ class ExploreFunctionsTests(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertIn("No samples", err.getvalue())
 
+    def test_help_mentions_current_cache_path(self):
+        import contextlib, io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            with self.assertRaises(SystemExit) as cm:
+                ex.main(["--help"])
+        self.assertEqual(cm.exception.code, 0)
+        self.assertIn("~/.cache/battery-thermal-log/explore/", out.getvalue())
+        self.assertNotIn("~/.cache/battery-log/explore/", out.getvalue())
+
     def test_reversed_explicit_dates_preserve_full_day_semantics(self):
         ref = dt.datetime(2026, 12, 16, 1, 0).astimezone()
         start_dt = ex.parse_explicit_dt("2026-12-05", ref, False)

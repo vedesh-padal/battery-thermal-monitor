@@ -831,7 +831,7 @@ def main(argv=None):
     parser.add_argument("--to", default=None, help="window end (same formats; date-only ends at 23:59:59)")
     parser.add_argument("--phrase", default=None, help="describe the window in words, e.g. 'last 2 weeks', 'Nov', 'overnight 14 Dec'")
     parser.add_argument("--resolution", default="auto", help="auto, 1m, 5m, 15m or 1h (default: auto)")
-    parser.add_argument("--output", default=None, help="write the temporary HTML to this path instead of ~/.cache/battery-log/explore/")
+    parser.add_argument("--output", default=None, help="write the temporary HTML to this path instead of ~/.cache/battery-thermal-log/explore/")
     parser.add_argument("--open", action="store_true", help="open the generated file in the default browser")
     parser.add_argument("--no-prune", action="store_true", help="skip pruning old temporary explore files at startup")
     parser.add_argument("--data-dir", default=None, help="override the data directory")
