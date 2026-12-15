@@ -51,7 +51,7 @@ Click any screenshot to open the full-resolution image. Dark mode shows the full
   - menus, explicit dates, or natural phrases (`yesterday`, `last 2 weeks`, `overnight 14 Dec`, `Dec 1–5`, `2026-11-20..2026-11-25`, …).
   - automatic resolution (1-minute up to ~90,000 rows, 5-minute for longer ranges, 15-minute for multi-year ranges) with streaming aggregation that preserves temperature peaks.
   - writes only to a cache folder, prompts to open/delete, auto-prunes temporary files older than 24h.
-- **Setup that shows its work**: `battery-thermal-log setup` scans sensors and existing installs, prints the full plan of files/units/commands, asks for confirmation, backs up files it replaces, then installs and verifies. `--dry-run` changes nothing.
+- **Setup that shows its work**: `battery-thermal-log setup` scans sensors and existing installs, prints the full plan of files/units/commands, asks for confirmation, backs up files it replaces, then installs and verifies. Blocking plan errors (such as an unrecognized CSV header) stop before any changes are made, and `--dry-run` changes nothing. Re-running setup preserves existing config values unless explicitly overridden.
 - **No third-party Python dependencies** — standard library only. No telemetry, no accounts, no network calls.
 
 ## Platform support
@@ -125,7 +125,7 @@ Typical Linux plan:
 2. Copy the `battery_thermal_log` package to `~/.local/share/battery-thermal-log/app`.
 3. Write command wrappers `battery-log`, `battery-graph`, `battery-explore`, `battery-thermal-log` into `~/.local/bin`.
 4. Write `~/.config/battery-thermal-log/config.json`.
-5. Keep your existing data directory if `samples.csv` is already there. If its header uses the legacy NVMe names, migrate the header to the canonical names (rows unchanged, timestamped `.bak` backup created beside it). The CSV is never truncated.
+5. Keep your configured or existing data directory (a custom `data_dir` from config, an existing default with `samples.csv`, or the discovered legacy directory). If its header uses the legacy NVMe names, migrate the header to the canonical names (rows unchanged, timestamped `.bak` backup created beside it). The CSV is never truncated.
 6. Write systemd user units/timers (or the crontab block / LaunchAgents / Task Scheduler tasks) and enable/restart them.
 7. Run one logger sample and one dashboard render to verify.
 
@@ -139,7 +139,7 @@ Useful setup flags:
 --scheduler auto|systemd|cron|launchd|schtasks|none
 --no-scheduler            do not install/start a scheduler
 --days N                  default dashboard window (default 60)
---no-gpu / --no-fans      disable optional GPU/fan logging
+--no-gpu / --no-fans      disable optional GPU/fan logging (otherwise existing toggles are preserved on re-run)
 --provider auto|linux|macos|windows   override provider detection
 --data-dir / --install-dir / --bin-dir / --cache-dir / --config
 --no-verify               skip the initial sample/dashboard verification run
@@ -147,7 +147,7 @@ Useful setup flags:
 
 </details>
 
-`battery-thermal-log scan` (or `doctor`) shows the same scan/plan without changing anything; `status` shows installed wrappers, CSV/dashboard state and scheduler; `uninstall [--keep-config] [--purge-data]` shows and applies an uninstall plan (data is kept by default; managed wrappers only are removed).
+`battery-thermal-log scan` (or `doctor`) shows the same scan/plan without changing anything; `status` shows installed wrappers, CSV/dashboard state and scheduler; `uninstall [--keep-config] [--purge-data] [--scheduler …]` shows and applies an uninstall plan. Uninstall detects and removes the installed scheduler entries (systemd units, crontab block, LaunchAgents or Task Scheduler tasks), managed wrappers and installed app files; data is kept by default.
 
 ## Using the dashboard
 
@@ -187,7 +187,7 @@ all
 
 Invalid input (unknown words, `32 Dec`, `Feb 30`, `2026-13-01`, reversed dates, out-of-range windows) prints a friendly message and re-prompts (or exits with code 2 in non-interactive mode) — never a traceback.
 
-Explicit dates accept `YYYY-MM-DD`, `YYYY-MM-DD HH:MM`, `20 Nov 2026`, `Nov 20 2026 14:30`, etc. Date-only ends cover 23:59:59; a blank end at the explicit-date prompt means the same day 23:59.
+Explicit dates accept `YYYY-MM-DD`, `YYYY-MM-DD HH:MM`, `20 Nov 2026`, `Nov 20 2026 14:30`, etc. Date-only ends cover 23:59:59; a blank end at the explicit-date prompt means the same day 23:59. Reversed explicit ranges are swapped automatically while preserving full-day bounds for date-only endpoints. Cross-year ranges work with or without an explicit year (for example, `Dec 30 to Jan 2 2027`).
 
 Non-interactive examples:
 
@@ -206,7 +206,7 @@ Resolution:
 - Aggregated buckets average charge/volts/watts/energy/fans, **max** temperatures (so peaks survive), keep the last full capacity, and take the majority AC/state. Coarse buckets stream without holding all raw rows in memory.
 - Temporary pages are clearly marked `Temporary exploration · … · delete this file when done` in the title, heading and footer; they have the same interactive features as the default dashboard.
 
-Browser opening on Linux tries `xdg-open`, then `gio open`, then native Chrome/Chromium/Firefox/Zen/Brave/Edge directly, capturing child stderr so Flatpak/sandbox errors never leak into the terminal. If all fail, it prints the path to open manually.
+Browser opening on Linux tries `xdg-open`, then `gio open`, then native Chrome/Chromium/Firefox/Zen/Brave/Edge directly. It stops at the first successful opener: exit code 0 counts as success even when Flatpak/sandbox warnings appear on stderr, and direct browser fallbacks are started detached so they are never killed by a timeout. If all fail, it prints the path to open manually.
 
 </details>
 
@@ -240,7 +240,7 @@ scheduler (:00 every minute)                scheduler (:05 every minute)
 battery-explore ── load range / aggregate ── render_page ─┘  (temporary HTML in cache/explore)
 ```
 
-- **CSV is the source of truth.** One sample per minute; appends are fsynced; state writes are atomic; an unrecognized CSV header is refused rather than modified. The CSV is never truncated or rotated by this tool.
+- **CSV is the source of truth.** One sample per minute; the logger serializes concurrent runs with a sidecar `samples.csv.lock` file, fsyncs appends, and writes state atomically. An unrecognized CSV header is refused rather than modified, and the CSV is never truncated or rotated by this tool.
 - **Health history stays full-fidelity**: capacity transitions (`full_wh` changes) are collected separately while streaming the CSV and embedded even though the default dashboard only carries the last 60 days of rows.
 - **Default snapshot**: window rows are compact arrays, gzip-compressed and base64-encoded; the browser inflates them asynchronously. Chart base layers are cached offscreen, and dense time windows draw min/max envelopes per pixel while hover/pin/measure use exact raw rows.
 - **Watts** are derived from the energy delta between consecutive samples (20–180 s spans, ignoring implausible >300 W values), positive while discharging and negative while charging; first sample and post-boot samples leave watts blank.
@@ -274,7 +274,7 @@ cpu_c, gpu_c, pch_c, wifi_c, nvme_1_c, nvme_2_c, nvme_3_c, fan1_rpm, fan2_rpm
 }
 ```
 
-Setup writes the resolved config to the platform config path (`~/.config/battery-thermal-log/config.json` on Linux) and preserves unknown keys. Linux battery/AC names can be forced with `battery_name` / `ac_name` (e.g. `"BAT1"`, `"AC"`) if auto-discovery picks the wrong supply.
+Setup writes the resolved config to the platform config path (`~/.config/battery-thermal-log/config.json` on Linux). Re-running setup preserves existing config values — including custom `data_dir`/`cache_dir`, `dashboard_days`, `include_gpu`/`include_fans`, `query_nvidia_smi` and unknown keys — unless explicitly overridden (for example with `--data-dir`, `--days`, `--no-gpu` or `--no-fans`). Linux battery/AC names can be forced with `battery_name` / `ac_name` (e.g. `"BAT1"`, `"AC"`) if auto-discovery picks the wrong supply.
 
 ## Privacy
 
@@ -290,11 +290,11 @@ The logger/dashboard do not require T3 Code. If you use T3 Code, you can also as
 - **NVIDIA GPU temperature is missing**: it is only sampled while the GPU is not suspended, so sampling never wakes a sleeping dGPU and drains battery. It also requires `nvidia-smi` on `PATH`.
 - **Dashboard shows "No samples in this window"**: the snapshot only embeds the last N days (`dashboard_days`, default 60). Use `battery-explore` for older ranges, or widen the time range.
 - **Browser has no `DecompressionStream`**: update to a current browser (Chrome/Edge 80+, Firefox 113+, Safari 16.4+).
-- **`Open in browser now?` fails**: the file is still generated; open the printed path manually. `battery-explore` has a native-browser fallback (Chrome/Chromium/Firefox/Zen/Brave/Edge) after `xdg-open`/`gio open`.
+- **`Open in browser now?` fails**: the file is still generated; open the printed path manually. `battery-explore` falls back to native browsers (Chrome/Chromium/Firefox/Zen/Brave/Edge) only when `xdg-open`/`gio open` fails; harmless Flatpak/sandbox warnings on stderr do not trigger extra launches.
 - **Commands not found after setup**: on Linux/macOS make sure `~/.local/bin` is on your `PATH`; on Windows wrappers are in `%LOCALAPPDATA%\battery-thermal-log\bin` and are run through Python (`py ...`).
-- **Setup says the CSV header is unknown**: it refuses to modify unknown files. Move the file aside or restore the canonical/legacy header, then re-run setup.
+- **Setup says the CSV header is unknown**: it refuses to modify unknown files, and the plan is blocked before timers, wrappers or config are changed. Move the file aside or restore the canonical/legacy header, then re-run setup.
 - **Changing data location after install**: edit `data_dir` in `config.json` (and re-run setup if you used the installer) or pass `--data-dir` / `BTL_DATA_DIR`.
-- **Uninstall**: `battery-thermal-log uninstall --dry-run` first; it removes scheduler entries, managed wrappers, installed app files and config, and keeps data unless `--purge-data`.
+- **Uninstall**: `battery-thermal-log uninstall --dry-run` first; it detects and removes the installed scheduler artifacts, managed wrappers, installed app files and config, and keeps data unless `--purge-data`.
 
 ## Development and tests
 
@@ -302,7 +302,7 @@ The logger/dashboard do not require T3 Code. If you use T3 Code, you can also as
 python -m unittest discover -s tests -v
 ```
 
-The suite covers schema migration, Linux sysfs auto-discovery (with a fake sysfs tree), macOS/Windows parsers and injected runners, logger watts/boot/skip/repair behavior, dashboard aggregation/embedding/empty data, explore phrase parsing/errors/prune/non-interactive generation, and installer plan/apply/uninstall with fake schedulers and filesystem isolation.
+The suite covers schema migration, Linux sysfs auto-discovery (with a fake sysfs tree), macOS/Windows parsers and injected runners, logger watts/boot/skip/repair and concurrent-run locking behavior, dashboard aggregation/embedding/empty data/state classification/gap scaling, explore phrase parsing/errors/reversed-date handling/prune/non-interactive generation, and installer plan/apply/uninstall/preflight/config-preservation/scheduler-detection behavior with fake schedulers and filesystem isolation.
 
 Try the dashboard locally against the bundled synthetic day of data:
 
