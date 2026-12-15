@@ -1,5 +1,7 @@
 # Battery & Thermal Log
 
+[![tests](https://github.com/vedesh-padal/battery-thermal-monitor/actions/workflows/tests.yml/badge.svg)](https://github.com/vedesh-padal/battery-thermal-monitor/actions/workflows/tests.yml)
+
 Local-first battery, temperature, fan and battery-health logging with a fast, interactive, **offline** dashboard.
 
 It samples your laptop once a minute into a plain CSV, keeps a rolling 60-day dashboard snapshot (`battery.html`) that works with zero network access, and gives you a terminal explorer (`battery-explore`) for any older date range.
