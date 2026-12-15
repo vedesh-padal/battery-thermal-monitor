@@ -1,0 +1,279 @@
+# Battery & Thermal Log
+
+Local-first battery, temperature, fan and battery-health logging with a fast, interactive, **offline** dashboard.
+
+It samples your laptop once a minute into a plain CSV, keeps a rolling 60-day dashboard snapshot (`battery.html`) that works with zero network access, and gives you a terminal explorer (`battery-explore`) for any older date range.
+
+![Battery & Thermal Log dashboard (light)](docs/dashboard-light.jpg)
+
+<p align="center">
+  <img src="docs/dashboard-dark.jpg" alt="Dark mode dashboard" width="68%">
+  &nbsp;
+  <img src="docs/dashboard-mobile.jpg" alt="Mobile dashboard" width="22%">
+</p>
+
+## Features
+
+- **One row per minute** in an append-only, fsynced CSV: charge, state, AC, volts, watts, energy/full capacity, CPU/GPU/chipset/WiFi/NVMe temperatures, two fan speeds, boot/event markers.
+- **Self-contained interactive dashboard (`battery.html`)**
+  - Trading-chart style pan/zoom: wheel or pinch zoom anchored at the cursor, drag to pan, `Box zoom` / `Shift+drag` selection, double-click reset, keyboard shortcuts.
+  - Overview navigator, custom `From → To` range picker, range presets (`30m … All`), pinned cursor, two-point **Measure** tool, hover readout strip and tooltips.
+  - Battery chart with AC bands, 20% reference line, shaded "no samples" gaps; temperature chart with toggleable series and peak marker; optional **More charts**: power draw, pack voltage, fan speeds.
+  - **Window insight** line (charge change/rate, average power, projected empty/full, hottest sensor), **Export CSV** for the visible window, and an accessible "Data for this window" table.
+  - **Battery health** panel: reported full-charge capacity over time, with all-time change since first log.
+  - System / Light / Dark theme toggle, remembered view, responsive desktop / tablet / phone layout.
+- **Rolling 60-day default snapshot** stays small: data is embedded gzip+base64 and inflated in the browser with `DecompressionStream`; dense windows draw one min/max envelope per pixel while hover/tooltips still read exact rows.
+- **`battery-explore`**: interactive terminal tool that builds a temporary dashboard for any historical window:
+  - menus, explicit dates, or natural phrases (`yesterday`, `last 2 weeks`, `overnight 14 Dec`, `Dec 1–5`, `2026-11-20..2026-11-25`, …).
+  - automatic resolution (1-minute up to ~90,000 rows, 5-minute for longer ranges, 15-minute for multi-year ranges) with streaming aggregation that preserves temperature peaks.
+  - writes only to a cache folder, prompts to open/delete, auto-prunes temporary files older than 24h.
+- **Setup that shows its work**: `battery-thermal-log setup` scans sensors and existing installs, prints the full plan of files/units/commands, asks for confirmation, backs up files it replaces, then installs and verifies. `--dry-run` changes nothing.
+- **No third-party Python dependencies** — standard library only. No telemetry, no accounts, no network calls.
+
+## Platform support
+
+| Platform | Battery / AC | Temperatures | Fans | GPU | Scheduler | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Linux** | sysfs `power_supply` auto-discovery | hwmon: `coretemp`, `k10temp`/`zenpower`, `pch_*`, `iwlwifi`, NVMe `Composite`, CPU thermal-zone fallback; AMD/Nouveau hwmon | any hwmon `fan*_input` (HP, ASUS, ThinkPad, Dell, generic; first two) | `nvidia-smi` (only while awake), `amdgpu`/`nouveau` hwmon | systemd `--user` timers, crontab fallback | **Tested** on Ubuntu 26.04 (HP Omen 15: coretemp, 3 NVMe, NVIDIA RTX 2060, HP fans). Other systemd distros and laptops should work via auto-discovery; non-systemd distros can use cron. |
+| **macOS** | `pmset -g batt`, `ioreg` for voltage/energy estimates | CPU via optional `osx-cpu-temp`; GPU via `nvidia-smi` if present | not yet (needs SMC helper) | `nvidia-smi` | user LaunchAgents (`launchd`) | **Experimental** — parser/plan tested, not yet tested on physical macOS hardware. |
+| **Windows** | PowerShell CIM `Win32_Battery` + `root/wmi` battery classes | Optional **LibreHardwareMonitor** WMI (`root/LibreHardwareMonitor`): CPU, GPU, NVMe/drives | Optional LibreHardwareMonitor WMI | `nvidia-smi` or LHM | Task Scheduler (`schtasks`) | **Experimental** — parser/plan tested, not yet tested on physical Windows hardware. |
+
+Requirements: Python **3.10+**, a modern browser for the dashboard (anything with `DecompressionStream`: current Chrome/Edge, Firefox 113+, Safari 16.4+), and **no root/admin** for Linux logging. macOS/Windows are best-effort portable providers; Linux was the original target and is the tested path.
+
+## Quick start
+
+```bash
+# clone or download this repository, then from the repository folder:
+./bin/battery-thermal-log setup --dry-run    # scan sensors, existing install, data; print the exact plan
+./bin/battery-thermal-log setup              # review the plan, confirm y, install app + wrappers + scheduler
+```
+
+After setup, these commands are on your `PATH` (installed into `~/.local/bin`, or your chosen `--bin-dir`):
+
+```bash
+battery-log            # append one sample now (the scheduler runs this every minute at :00)
+battery-graph          # regenerate battery.html now (scheduler runs this every minute at :05)
+battery-explore        # interactive temporary explorer for historical ranges
+battery-thermal-log    # setup / scan / doctor / status / uninstall
+```
+
+Open the dashboard at the printed path — by default:
+
+- Linux: `~/.local/share/battery-thermal-log/data/battery.html` (or the reused legacy `~/.local/share/battery-log/battery.html` if an existing `samples.csv` was found there)
+- macOS: `~/Library/Application Support/battery-thermal-log/data/battery.html`
+- Windows: `%LOCALAPPDATA%\battery-thermal-log\data\battery.html`
+
+### What setup shows and changes
+
+`setup` first prints a **scan** (what sensors/providers are available, what is optional/missing, existing data/install/scheduler) and a numbered **plan** of every change. Nothing is written until you confirm; `--dry-run` stops after the plan.
+
+Typical Linux plan:
+
+1. Stop any existing `battery-log.timer` / `battery-graph.timer` while updating.
+2. Copy the `battery_thermal_log` package to `~/.local/share/battery-thermal-log/app`.
+3. Write command wrappers `battery-log`, `battery-graph`, `battery-explore`, `battery-thermal-log` into `~/.local/bin`.
+4. Write `~/.config/battery-thermal-log/config.json`.
+5. Keep your existing data directory if `samples.csv` is already there. If its header uses the legacy NVMe names, migrate the header to the canonical names (rows unchanged, timestamped `.bak` backup created beside it). The CSV is never truncated.
+6. Write systemd user units/timers (or the crontab block / LaunchAgents / Task Scheduler tasks) and enable/restart them.
+7. Run one logger sample and one dashboard render to verify.
+
+Existing files replaced outside the app folder are backed up under `<install-dir>/backups/<timestamp>/`. Legacy scripts such as `battery-log.py` are left untouched.
+
+Useful setup flags:
+
+```text
+--dry-run                 print the plan only
+--yes                     apply without the confirmation prompt
+--scheduler auto|systemd|cron|launchd|schtasks|none
+--no-scheduler            do not install/start a scheduler
+--days N                  default dashboard window (default 60)
+--no-gpu / --no-fans      disable optional GPU/fan logging
+--provider auto|linux|macos|windows   override provider detection
+--data-dir / --install-dir / --bin-dir / --cache-dir / --config
+--no-verify               skip the initial sample/dashboard verification run
+```
+
+`battery-thermal-log scan` (or `doctor`) shows the same scan/plan without changing anything; `status` shows installed wrappers, CSV/dashboard state and scheduler; `uninstall [--keep-config] [--purge-data]` shows and applies an uninstall plan (data is kept by default; managed wrappers only are removed).
+
+## Using the dashboard
+
+`battery.html` is a single offline file — no server, no CDN, no network. Open it in any current browser (or from T3 Code / your file manager).
+
+- **Ranges & time**: presets `30m 1h 3h 6h 12h 24h All`, `Custom range` popover (`From`/`To`), overview navigator (drag the window, drag its edges, click elsewhere to jump).
+- **Navigate**: mouse wheel / trackpad pinch / touch pinch zooms at the cursor; drag pans; `Box zoom` or `Shift+drag` selects a time box; double-click resets; `←/→` step the cursor, `+`/`−` zoom, `Home`/`End` jump to ends, `Esc` clears pin/measure/tool modes.
+- **Inspect**: hover/tap updates the readout strip; click pins a point (`Clear pin` unpins); `Measure` takes two clicks and reports `Δt`, battery change and `%/h`, average power and CPU/NVMe temperature changes.
+- **Charts**: battery charge with AC bands, 20% reference and shaded no-sample gaps; temperature with toggle chips (CPU, GPU, NVMe hottest, WiFi, PCH, NVMe 1/2/3) and a hottest-in-view label; `More charts` toggles power, pack voltage and fan speed.
+- **Header**: theme button cycles System → Light → Dark; `Export CSV` downloads the visible window; `Refresh` reloads the latest generated snapshot.
+- **Data table**: expand `Data for this window` for the latest 20 samples of the current window.
+
+Notes:
+- `All` means **all embedded data** — the rolling dashboard embeds the last 60 days by default (config `dashboard_days` / `--days`). Use `battery-explore` for older windows or all history.
+- The page is a snapshot regenerated every minute by the scheduler; `Refresh` reloads the file from disk.
+- The default range adapts to the most recent continuous sampling run (30m → 1h → 3h), and your last view/range/series choices and theme are remembered in `localStorage`.
+
+## `battery-explore` — historical ranges on demand
+
+```bash
+battery-explore
+```
+
+Interactive flow: prints available history and examples, offers a menu (last 24h / 7d / 30d / explicit dates / typed phrase / entire history / quit) or accepts a phrase directly. It shows `Interpreted as: …` and asks to confirm, suggests a resolution, previews row count/estimated size, generates a **temporary** HTML in `<cache-dir>/explore/`, asks whether to open it in the browser and whether to delete it now. Files left behind are auto-pruned on the next run after 24 hours; other files in the cache directory are never touched.
+
+Supported phrase examples:
+
+```text
+yesterday        today             last 3 days       last 2 weeks
+last month       this week         last week         this month
+December         Nov               Nov 2026
+1 Dec to 5 Dec   Dec 1–5           Dec 30 to Jan 2
+2026-11-20..2026-11-25
+14 Dec 22:00 to 15 Dec 06:00      overnight 14 Dec
+all
+```
+
+Invalid input (unknown words, `32 Dec`, `Feb 30`, `2026-13-01`, reversed dates, out-of-range windows) prints a friendly message and re-prompts (or exits with code 2 in non-interactive mode) — never a traceback.
+
+Explicit dates accept `YYYY-MM-DD`, `YYYY-MM-DD HH:MM`, `20 Nov 2026`, `Nov 20 2026 14:30`, etc. Date-only ends cover 23:59:59; a blank end at the explicit-date prompt means the same day 23:59.
+
+Resolution:
+- `auto` (default): 1-minute up to ~90,000 rows (≈60 days), 5-minute for longer ranges, 15-minute for multi-year ranges; `1m`, `5m`, `15m`, `1h` can be forced.
+- Aggregated buckets average charge/volts/watts/energy/fans, **max** temperatures (so peaks survive), keep the last full capacity, and take the majority AC/state. Coarse buckets stream without holding all raw rows in memory.
+- Temporary pages are clearly marked `Temporary exploration · … · delete this file when done` in the title, heading and footer; they have the same interactive features as the default dashboard.
+
+Non-interactive examples:
+
+```bash
+battery-explore --phrase "overnight 14 Dec" --open
+battery-explore --from "2026-11-24" --to "2026-11-30" --resolution 5m
+battery-explore --from "2026-12-01 00:00" --to "2026-12-01 12:00" --output /some/path.html
+battery-explore --data-dir ~/.local/share/battery-log --cache-dir /tmp/btl-cache
+```
+
+Browser opening on Linux tries `xdg-open`, then `gio open`, then native Chrome/Chromium/Firefox/Zen/Brave/Edge directly, capturing child stderr so Flatpak/sandbox errors never leak into the terminal. If all fail, it prints the path to open manually.
+
+## Other commands
+
+```bash
+battery-graph [--days N | --from ... --to ...] [--resolution auto|1m|5m|15m|1h]
+              [--data-dir PATH] [--config PATH] [--host NAME]
+              [--output PATH] [--label TEXT] [--temporary]
+battery-log   [--data-dir PATH] [--config PATH] [--provider auto|linux|macos|windows] [--print-row]
+battery-thermal-log {setup,scan,doctor,status,uninstall} [--help]
+```
+
+All commands accept `--data-dir` and `--config`; environment variables `BTL_DATA_DIR`, `BTL_CACHE_DIR`, `BTL_CONFIG_FILE`, `BTL_INSTALL_DIR`, `BTL_BIN_DIR` override defaults.
+
+## How it works
+
+```text
+scheduler (:00 every minute)                scheduler (:05 every minute)
+  battery-log                                 battery-graph
+    provider.read()                             stream CSV → keep window (default 60d)
+    compute watts from energy delta             compress rows gzip → base64
+    append row to samples.csv (fsync)           embed rows + all-time health transitions
+    update state.json (atomic)                  write battery.html (atomic)
+                                                        │
+                                                        ▼
+                                               browser: DecompressionStream → Canvas dashboard
+                                                        ▲
+battery-explore ── load range / aggregate ── render_page ─┘  (temporary HTML in cache/explore)
+```
+
+- **CSV is the source of truth.** One sample per minute; appends are fsynced; state writes are atomic; an unrecognized CSV header is refused rather than modified. The CSV is never truncated or rotated by this tool.
+- **Health history stays full-fidelity**: capacity transitions (`full_wh` changes) are collected separately while streaming the CSV and embedded even though the default dashboard only carries the last 60 days of rows.
+- **Default snapshot**: window rows are compact arrays, gzip-compressed and base64-encoded; the browser inflates them asynchronously. Chart base layers are cached offscreen, and dense time windows draw min/max envelopes per pixel while hover/pin/measure use exact raw rows.
+- **Watts** are derived from the energy delta between consecutive samples (20–180 s spans, ignoring implausible >300 W values), positive while discharging and negative while charging; first sample and post-boot samples leave watts blank.
+- **Boot events (Linux)**: a new kernel boot marks `boot_clean` / `boot_unclean` by inspecting the previous boot's journal tail, so sudden shutdowns are visible in the dashboard.
+
+### CSV schema (canonical, 19 columns)
+
+```text
+epoch, iso, soc, volts, watts, ac, state, energy_wh, full_wh, event,
+cpu_c, gpu_c, pch_c, wifi_c, nvme_1_c, nvme_2_c, nvme_3_c, fan1_rpm, fan2_rpm
+```
+
+- `ac`: `1` on AC, `0` on battery. `state`: `charging`, `discharging`, `full`, `not charging`, etc.
+- Missing sensors are blank cells; nothing fails when an optional sensor is absent.
+- Legacy files from earlier HP-Omen-specific versions used `nvme_3b_c, nvme_3c_c, nvme_3d_c` for the same positions. All readers accept those aliases; `setup` (or the logger on first run) migrates the header to canonical names with a timestamped backup.
+
+### Config file
+
+`config.example.json`:
+
+```json
+{
+  "data_dir": null,
+  "cache_dir": null,
+  "dashboard_days": 60,
+  "include_gpu": true,
+  "include_fans": true,
+  "query_nvidia_smi": true
+}
+```
+
+Setup writes the resolved config to the platform config path (`~/.config/battery-thermal-log/config.json` on Linux) and preserves unknown keys. Linux battery/AC names can be forced with `battery_name` / `ac_name` (e.g. `"BAT1"`, `"AC"`) if auto-discovery picks the wrong supply.
+
+## Privacy
+
+Everything is local: no network calls, accounts, analytics or telemetry. `battery.html` and temporary explore files contain machine telemetry (battery, temperatures, fan speeds, hostname label, file paths) embedded inside them — treat them like any other local log when sharing. Delete temporary explore files after use; they are created in your cache directory and auto-pruned after 24 hours.
+
+## Optional: T3 Code reporting
+
+The logger/dashboard do not require T3 Code. If you use T3 Code, you can also ask its scheduler to post periodic battery/thermal summaries in a thread by reading the latest rows of `samples.csv`; T3 Code's own scheduled tasks are independent of the OS scheduler installed here. (The CSV columns are listed above; `nvme_hottest` is the max of `nvme_1_c..nvme_3_c`.)
+
+## Troubleshooting
+
+- **No sensors found / missing temperatures**: run `battery-thermal-log scan`. Missing sensors simply stay blank. On Linux, check `ls /sys/class/hwmon/hwmon*/name` and `/sys/class/power_supply/`. On Windows, install/run LibreHardwareMonitor with WMI enabled for CPU/NVMe/fan sensors.
+- **NVIDIA GPU temperature is missing**: it is only sampled while the GPU is not suspended, so sampling never wakes a sleeping dGPU and drains battery. It also requires `nvidia-smi` on `PATH`.
+- **Dashboard shows "No samples in this window"**: the snapshot only embeds the last N days (`dashboard_days`, default 60). Use `battery-explore` for older ranges, or widen the time range.
+- **Browser has no `DecompressionStream`**: update to a current browser (Chrome/Edge 80+, Firefox 113+, Safari 16.4+).
+- **`Open in browser now?` fails**: the file is still generated; open the printed path manually. `battery-explore` has a native-browser fallback (Chrome/Chromium/Firefox/Zen/Brave/Edge) after `xdg-open`/`gio open`.
+- **Setup says the CSV header is unknown**: it refuses to modify unknown files. Move the file aside or restore the canonical/legacy header, then re-run setup.
+- **Changing data location after install**: edit `data_dir` in `config.json` (and re-run setup if you used the installer) or pass `--data-dir` / `BTL_DATA_DIR`.
+- **Uninstall**: `battery-thermal-log uninstall --dry-run` first; it removes scheduler entries, managed wrappers, installed app files and config, and keeps data unless `--purge-data`.
+
+## Development & tests
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The suite covers schema migration, Linux sysfs auto-discovery (with a fake sysfs tree), macOS/Windows parsers and injected runners, logger watts/boot/skip/repair behavior, dashboard aggregation/embedding/empty data, explore phrase parsing/errors/prune/non-interactive generation, and installer plan/apply/uninstall with fake schedulers and filesystem isolation.
+
+Try the dashboard locally against the bundled synthetic day of data:
+
+```bash
+mkdir -p /tmp/btl-demo && cp examples/sample.csv /tmp/btl-demo/samples.csv
+./bin/battery-graph --data-dir /tmp/btl-demo --host demo-laptop
+# open /tmp/btl-demo/battery.html
+```
+
+Repo layout:
+
+```text
+battery_thermal_log/
+  schema.py          CSV schema, legacy aliases, migration
+  paths.py           platform paths, config, env overrides
+  providers/         linux.py, macos.py, windows.py, base.py
+  logger.py          battery-log (append one sample)
+  dashboard.py       battery-graph (generate rolling snapshot)
+  templates/dashboard.html   offline Canvas dashboard template
+  explore.py         battery-explore (interactive historical explorer)
+  installer.py       setup/scan/uninstall planning & apply
+  cli.py             battery-thermal-log command
+bin/                 repo-local launchers (same names as installed commands)
+examples/sample.csv  synthetic 24h demo dataset
+tests/               unittest suite
+docs/                dashboard screenshots
+```
+
+## Roadmap / contributing
+
+Contributions and hardware reports are welcome, especially:
+- Testing the macOS and Windows providers/schedulers on real hardware and improving optional sensor support (SMC helpers, LibreHardwareMonitor setup/docs, smartctl).
+- Vendor fan/temperature label heuristics for more Linux laptops.
+- Packaging (pip/PyPI, distro packages, Homebrew) while keeping the zero-dependency installer path.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

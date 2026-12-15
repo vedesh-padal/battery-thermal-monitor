@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "battery-thermal-log"
+version = "0.1.0"
+description = "Local-first battery, temperature, fan and battery-health logging with an interactive offline dashboard."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "battery-thermal-log contributors"}]
+keywords = ["battery", "temperature", "thermal", "logging", "dashboard", "linux", "macos", "windows"]
+classifiers = [
+  "Environment :: Console",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: POSIX :: Linux",
+  "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
+  "Programming Language :: Python :: 3",
+  "Topic :: System :: Monitoring",
+]
+dependencies = []
+
+[project.scripts]
+battery-log = "battery_thermal_log.logger:main"
+battery-graph = "battery_thermal_log.dashboard:main"
+battery-explore = "battery_thermal_log.explore:main"
+battery-thermal-log = "battery_thermal_log.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["battery_thermal_log*"]
+
+[tool.setuptools.package-data]
+battery_thermal_log = ["templates/*.html"]

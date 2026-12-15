@@ -1,0 +1,8 @@
+{
+  "data_dir": null,
+  "cache_dir": null,
+  "dashboard_days": 60,
+  "include_gpu": true,
+  "include_fans": true,
+  "query_nvidia_smi": true
+}

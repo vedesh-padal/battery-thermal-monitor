@@ -1,0 +1,2164 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__PAGE_TITLE__</title>
+<script>try{var t=localStorage.getItem('battery-thermal-theme');if(t==='light'||t==='dark'||t==='system')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<style>
+:root,:root[data-theme="light"]{
+  color-scheme:light;
+  --ground:#f3f5f4;
+  --surface:#ffffff;
+  --surface-2:#edf1ef;
+  --seg-active:#ffffff;
+  --ink:#17201c;
+  --muted:#65736c;
+  --line:#dfe5e1;
+  --grid:#e9eeeb;
+  --accent:#0f766e;
+  --accent-ink:#0b5c56;
+  --accent-soft:#e4f1ee;
+  --on-accent:#ffffff;
+  --cpu:#d97706;
+  --gpu:#2563eb;
+  --nvme:#be123c;
+  --danger:#b91c1c;
+  --danger-soft:#fdeceb;
+  --radius:16px;
+  --font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --ground:#0d1210;
+  --surface:#141a17;
+  --surface-2:#1a221e;
+  --seg-active:#2a352f;
+  --ink:#e8efeb;
+  --muted:#94a39b;
+  --line:#25302a;
+  --grid:#1f2823;
+  --accent:#2dd4bf;
+  --accent-ink:#5eead4;
+  --accent-soft:#12322e;
+  --on-accent:#04201c;
+  --cpu:#fbbf24;
+  --gpu:#60a5fa;
+  --nvme:#fb7185;
+  --danger:#f87171;
+  --danger-soft:#3b1a1a;
+}
+@media (prefers-color-scheme: dark){
+  :root[data-theme="system"]{
+    color-scheme:dark;
+    --ground:#0d1210;
+    --surface:#141a17;
+    --surface-2:#1a221e;
+    --seg-active:#2a352f;
+    --ink:#e8efeb;
+    --muted:#94a39b;
+    --line:#25302a;
+    --grid:#1f2823;
+    --accent:#2dd4bf;
+    --accent-ink:#5eead4;
+    --accent-soft:#12322e;
+    --on-accent:#04201c;
+    --cpu:#fbbf24;
+    --gpu:#60a5fa;
+    --nvme:#fb7185;
+    --danger:#f87171;
+    --danger-soft:#3b1a1a;
+  }
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{margin:0}
+body{background:var(--ground);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+button,input{font:inherit}
+.shell{max-width:1120px;margin:0 auto;padding:24px 28px 40px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:4px 0 24px}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.mark{width:28px;height:28px;display:grid;place-items:center;border-radius:9px;background:var(--accent-soft);color:var(--accent-ink);flex:none}
+.brand-name{font-weight:650;letter-spacing:-.01em;font-size:14px;white-space:nowrap}
+.scope{color:var(--muted);font-size:13px;padding-left:10px;border-left:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-actions{display:flex;align-items:center;gap:8px;flex:none}
+.updated{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;margin-right:4px}
+.btn{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:13.5px;font-weight:550;height:34px;padding:0 12px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
+.btn:hover{background:var(--surface-2)}
+.btn:focus-visible,.chip:focus-visible,.range-btn:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn[aria-expanded="true"]{background:var(--surface-2)}
+.btn.btn-sm{height:30px;padding:0 10px;font-size:13px}
+.theme-btn{padding:0 11px;gap:6px}
+.theme-btn svg{flex:none}
+h1{font-size:26px;line-height:1.1;letter-spacing:-.025em;margin:0;font-weight:680}
+.intro{padding:0 0 16px}
+.intro-head{display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap}
+.intro-note{color:var(--muted);font-size:13px;line-height:1.4}
+.summary{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1.35fr);gap:24px;align-items:stretch;margin:0 0 18px}
+.hero{display:flex;flex-direction:column;justify-content:center;gap:9px;min-width:0}
+.soc-line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.soc-big{font-size:40px;line-height:1;font-weight:680;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--accent)}
+.soc-big.low{color:var(--danger)}
+.soc-unit{font-size:.52em;font-weight:600;letter-spacing:-.01em;margin-left:2px;color:var(--muted)}
+.pill{display:inline-flex;align-items:center;border-radius:999px;padding:5px 10px;font-size:13px;font-weight:600;background:var(--surface-2);color:var(--ink);white-space:nowrap}
+.pill.ac{background:var(--accent-soft);color:var(--accent-ink)}
+.pill.danger{background:var(--danger-soft);color:var(--danger)}
+.finding{margin:0;font-size:15px;line-height:1.45;color:var(--ink);max-width:36ch}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.kpi{padding:15px 16px;min-width:0;border-left:1px solid var(--line)}
+.kpi:first-child{border-left:none}
+.k-label{font-size:13px;color:var(--muted);margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k-val{font-size:24px;line-height:1.1;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.k-unit{font-size:12px;font-weight:500;color:var(--muted);letter-spacing:0;margin-left:0}
+.controls{position:relative;display:flex;justify-content:space-between;align-items:center;gap:8px 10px;flex-wrap:wrap;margin:0 0 12px}
+.segmented{display:inline-flex;align-items:center;gap:2px;background:var(--surface-2);padding:3px;border-radius:999px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.segmented::-webkit-scrollbar{display:none}
+.range-btn{appearance:none;border:0;background:transparent;color:var(--muted);font-size:13px;font-weight:550;height:28px;padding:0 11px;border-radius:999px;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
+.range-btn:hover{color:var(--ink)}
+.range-btn[aria-pressed="true"]{background:var(--seg-active);color:var(--ink);font-weight:650}
+.control-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.custom-popover{position:absolute;right:0;top:calc(100% + 8px);z-index:30;width:min(340px,calc(100vw - 32px));background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:0 12px 32px rgba(0,0,0,.16)}
+.custom-popover h3{font-size:14px;line-height:1.3;margin:0 0 2px;font-weight:650}
+.custom-popover p{margin:0 0 10px;color:var(--muted);font-size:13px}
+.custom-range{margin:0}
+.custom-fields{display:grid;gap:8px;margin-bottom:11px}
+.custom-fields label{display:grid;gap:4px;color:var(--muted);font-size:13px}
+.custom-fields input{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;height:36px;padding:0 10px;font-size:13px;width:100%;min-width:0;font-variant-numeric:tabular-nums}
+.custom-actions{display:flex;justify-content:flex-end;gap:8px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.insight-box{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px 16px;margin:0 0 12px}
+.insight{margin:0;font-size:14px;line-height:1.5;color:var(--ink)}
+.readout{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:11px 16px 13px;margin:0 0 14px}
+.readout-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.readout-time{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.readout-grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px 10px}
+.r-cell{min-width:0}
+.r-label{font-size:12px;color:var(--muted);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r-val{font-size:16px;line-height:1.25;font-weight:600;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r-unit{font-size:12px;font-weight:500;color:var(--muted);letter-spacing:0;margin-left:0}
+.measure-box{margin-top:10px;padding:9px 12px;border-radius:10px;background:var(--surface-2);font-size:13px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.measure-text{line-height:1.5;font-variant-numeric:tabular-nums}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px 18px 12px;margin:0 0 16px}
+.panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:4px}
+h2{font-size:15px;line-height:1.25;margin:0;font-weight:650;letter-spacing:-.01em}
+.panel-sub{margin:3px 0 0;color:var(--muted);font-size:13px}
+.chart{position:relative;width:100%;margin-top:8px;user-select:none;-webkit-user-select:none}
+.chart canvas{display:block;width:100%;touch-action:pan-y;cursor:crosshair;outline:none}
+.subchart-label{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted);margin:14px 0 0;font-weight:550}
+.subchart-label span:last-child{font-weight:400;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px}
+.chip{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:13px;font-weight:550;height:29px;padding:0 10px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,border-color .15s}
+.chip .sw{width:14px;height:0;border-top:2px solid currentColor;display:inline-block;flex:none}
+.chip .sw.dashed{border-top-style:dashed}
+.chip[aria-pressed="false"]{color:var(--muted);background:transparent;border-style:dashed}
+.chip:hover{background:var(--surface-2)}
+.overview-panel{padding-bottom:14px}
+.overview-head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:6px}
+.overview-head .panel-sub{margin:0}
+.overview-canvas{position:relative;width:100%;user-select:none;-webkit-user-select:none}
+.overview-canvas canvas{display:block;width:100%;touch-action:pan-y;cursor:pointer}
+.health-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 24px;margin:12px 0 4px}
+.hstat{min-width:0}
+.h-label{font-size:13px;color:var(--muted);margin-bottom:4px}
+.h-val{font-size:22px;line-height:1.15;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+.h-val.neg{color:var(--danger)}
+.h-val .h-unit{font-size:12px;font-weight:500;color:var(--muted);letter-spacing:0;margin-left:0}
+.h-val .h-note{font-size:13px;font-weight:400;color:var(--muted);margin-left:0;letter-spacing:0}
+.chart-health{margin-top:4px}
+.health-body.collapsed{display:none}
+.health-toggle{display:none}
+.data-details{margin:16px 0 0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:0 16px}
+.data-details summary{cursor:pointer;padding:13px 0;font-size:14px;font-weight:600;list-style-position:inside}
+.data-details[open]{padding-bottom:14px}
+.table-note{margin:0 0 8px;color:var(--muted);font-size:13px}
+.table-scroll{overflow-x:auto}
+.data-details table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.data-details th,.data-details td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.data-details th:first-child,.data-details td:first-child,.data-details th:nth-child(3),.data-details td:nth-child(3){text-align:left}
+.data-details th{color:var(--muted);font-size:12px;font-weight:600}
+.foot{margin-top:18px;color:var(--muted);font-size:13px;display:flex;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;line-height:1.5}
+.foot code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;color:inherit}
+.tooltip{position:fixed;z-index:20;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.45;min-width:150px;max-width:280px;box-shadow:0 8px 24px rgba(0,0,0,.14)}
+.tooltip[hidden]{display:none}
+.tt-time{color:var(--muted);font-size:12px;margin-bottom:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tt-row{display:flex;justify-content:space-between;gap:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tt-row > span{display:inline-flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.tt-row b{font-weight:600;color:var(--ink)}
+.tt-dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}
+@media (max-width:980px){
+  .readout-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@media (max-width:820px){
+  .summary{grid-template-columns:1fr;gap:16px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpi:nth-child(odd){border-left:none}
+  .kpi:nth-child(n+3){border-top:1px solid var(--line)}
+}
+@media (max-width:620px){
+  .shell{padding:16px 16px 32px}
+  .topbar{padding-bottom:16px;align-items:center;gap:8px}
+  .scope,.updated{display:none}
+  .top-actions{gap:6px}
+  .brand-name{font-size:14px}
+  .theme-btn{width:38px;padding:0;gap:0}
+  .theme-text{display:none}
+  h1{font-size:23px}
+  .soc-big{font-size:36px}
+  .finding{font-size:14px}
+  .summary{gap:14px;margin-bottom:18px}
+  .kpi{padding:12px 14px}
+  .k-val{font-size:21px}
+  .panel{padding:14px 12px 10px}
+  .panel-head{margin-bottom:2px}
+  .control-actions{gap:6px}
+  .btn{height:38px;padding:0 13px;font-size:13.5px}
+  .btn.btn-sm{height:36px}
+  .chip{height:36px;padding:0 12px}
+  .range-btn{height:36px;padding:0 12px}
+  .segmented{padding:3px}
+  .custom-popover{position:fixed;left:16px;right:16px;top:auto;bottom:16px;width:auto;padding:16px;box-shadow:0 16px 40px rgba(0,0,0,.22)}
+  .custom-fields input{height:42px}
+  .health-toggle{display:inline-flex}
+  .health-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;margin-top:10px}
+  .h-label{font-size:12px}
+  .h-val{font-size:19px}
+  .h-val .h-unit{font-size:11px}
+  .h-val .h-note{display:block;margin-top:2px;font-size:12px}
+  .readout{padding:11px 13px 12px}
+  .readout-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px 12px}
+  .r-label{font-size:12px}
+  .r-val{font-size:15px}
+  .insight-box{padding:10px 13px}
+  .insight{font-size:13.5px}
+  .data-details{padding:0 12px}
+}
+@media (min-width:621px){
+  .health-body.collapsed{display:block}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <rect x="1.5" y="4" width="11" height="8" rx="2" stroke="currentColor" stroke-width="1.6"/>
+          <path d="M14 6.5v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          <rect x="3.7" y="6.2" width="4.2" height="3.6" rx="1" fill="currentColor"/>
+        </svg>
+      </span>
+      <span class="brand-name">__HOST__</span>
+      <span class="scope">battery, thermals, fans &amp; health</span>
+    </div>
+    <div class="top-actions">
+      <span class="updated" id="updated">Updated __UPDATED__</span>
+      <button class="btn theme-btn" id="theme-toggle" type="button" title="Theme: System — switch to Light" aria-label="Theme: System — switch to Light">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="8" cy="8" r="5.8" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M8 2.2a5.8 5.8 0 0 0 0 11.6z" fill="currentColor"/>
+        </svg>
+        <span class="theme-text" id="theme-text">System</span>
+      </button>
+      <button class="btn" id="export-csv" type="button" title="Download the visible time window as CSV">Export CSV</button>
+      <button class="btn" id="refresh" type="button" title="Reload the page from the latest generated snapshot">Refresh</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="intro" aria-labelledby="page-title">
+      <div class="intro-head">
+        <h1 id="page-title">Battery &amp; thermal log</h1>
+        <span class="intro-note">__SCOPE_NOTE__</span>
+      </div>
+    </section>
+
+    <section class="summary" aria-label="Current battery and temperature summary">
+      <div class="hero">
+        <div class="soc-line">
+          <span class="soc-big" id="soc-big">—</span>
+          <span class="pill" id="state-pill">—</span>
+        </div>
+        <p class="finding" id="finding">Loading latest reading…</p>
+      </div>
+      <div class="kpis" aria-label="Current temperatures">
+        <div class="kpi"><div class="k-label">CPU package</div><div class="k-val" id="k-cpu">—</div></div>
+        <div class="kpi"><div class="k-label">GPU</div><div class="k-val" id="k-gpu">—</div></div>
+        <div class="kpi"><div class="k-label">Hottest NVMe</div><div class="k-val" id="k-nvme">—</div></div>
+        <div class="kpi"><div class="k-label">WiFi</div><div class="k-val" id="k-wifi">—</div></div>
+      </div>
+    </section>
+
+    <section class="controls" aria-label="Chart controls" aria-describedby="gesture-help">
+      <div class="segmented" role="group" aria-label="Time range" id="ranges">
+        <button class="range-btn" type="button" data-range="30m" aria-pressed="false">30m</button>
+        <button class="range-btn" type="button" data-range="1h" aria-pressed="false">1h</button>
+        <button class="range-btn" type="button" data-range="3h" aria-pressed="false">3h</button>
+        <button class="range-btn" type="button" data-range="6h" aria-pressed="false">6h</button>
+        <button class="range-btn" type="button" data-range="12h" aria-pressed="false">12h</button>
+        <button class="range-btn" type="button" data-range="24h" aria-pressed="false">24h</button>
+        <button class="range-btn" type="button" data-range="all" aria-pressed="false">All</button>
+      </div>
+      <div class="control-actions">
+        <button class="btn" id="custom-toggle" type="button" aria-expanded="false" aria-controls="custom-popover" title="Pick a custom start and end time">Custom range</button>
+        <button class="btn" id="box-toggle" type="button" aria-pressed="false" title="Drag a box on a chart to zoom into that time window (Shift+drag always works)">Box zoom</button>
+        <button class="btn" id="measure-toggle" type="button" aria-pressed="false" title="Click two points on a chart to measure the change between them">Measure</button>
+        <button class="btn" id="more-toggle" type="button" aria-pressed="false">More charts</button>
+        <button class="btn" id="zoom-reset" type="button" title="Return to the default view">Reset view</button>
+      </div>
+      <div class="custom-popover" id="custom-popover" role="dialog" aria-label="Custom time window" hidden>
+        <h3>Custom time window</h3>
+        <p>Pick any start and end inside the data on this page.</p>
+        <form class="custom-range" id="custom-range">
+          <div class="custom-fields">
+            <label>From <input type="datetime-local" id="from-input" step="60"></label>
+            <label>To <input type="datetime-local" id="to-input" step="60"></label>
+          </div>
+          <div class="custom-actions">
+            <button class="btn btn-sm" type="button" id="custom-cancel">Cancel</button>
+            <button class="btn btn-sm" type="submit">Apply</button>
+          </div>
+        </form>
+      </div>
+    </section>
+    <span class="sr-only" id="gesture-help">Wheel or pinch to zoom. Drag to pan. Hold Shift while dragging, or turn on Box zoom, to select a time window. Click a point to pin it. Double-click resets the view. Arrow keys step through points; plus and minus zoom; Home and End jump to the start and end.</span>
+
+    <section class="insight-box" aria-label="Summary of the visible window">
+      <p class="insight" id="insight">—</p>
+    </section>
+
+    <section class="readout" aria-label="Point values">
+      <div class="readout-head">
+        <span class="readout-time" id="readout-time">Latest</span>
+        <span class="readout-actions"><button class="chip" id="pin-clear" type="button" hidden>Clear pin</button></span>
+      </div>
+      <div class="readout-grid">
+        <div class="r-cell"><div class="r-label">Battery</div><div class="r-val" id="r-battery">—</div></div>
+        <div class="r-cell" title="Positive = draining, negative = charging"><div class="r-label">Power</div><div class="r-val" id="r-power">—</div></div>
+        <div class="r-cell"><div class="r-label">Voltage</div><div class="r-val" id="r-voltage">—</div></div>
+        <div class="r-cell"><div class="r-label">CPU</div><div class="r-val" id="r-cpu">—</div></div>
+        <div class="r-cell"><div class="r-label">GPU</div><div class="r-val" id="r-gpu">—</div></div>
+        <div class="r-cell"><div class="r-label">NVMe hottest</div><div class="r-val" id="r-nvme">—</div></div>
+        <div class="r-cell"><div class="r-label">WiFi</div><div class="r-val" id="r-wifi">—</div></div>
+        <div class="r-cell"><div class="r-label">PCH</div><div class="r-val" id="r-pch">—</div></div>
+        <div class="r-cell"><div class="r-label">Fans</div><div class="r-val" id="r-fan">—</div></div>
+      </div>
+      <div class="measure-box" id="measure-box" hidden>
+        <div class="measure-text" id="measure-text"></div>
+        <button class="chip" id="measure-clear" type="button">Clear measure</button>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="battery-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="battery-heading">Battery charge</h2>
+          <p class="panel-sub">Percent over time · shaded bands mark time on AC · dashed line marks 20% · shaded gaps mean no samples</p>
+        </div>
+      </div>
+      <div id="chart-battery" class="chart" role="img" aria-label="Battery charge over time"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="temp-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="temp-heading">Temperature</h2>
+          <p class="panel-sub">Component temperatures in °C · click a chip to hide or show a line · peak in view is labelled</p>
+        </div>
+      </div>
+      <div id="temp-legend" class="chips" role="group" aria-label="Temperature series"></div>
+      <div id="chart-temp" class="chart" role="img" aria-label="Component temperatures over time"></div>
+    </section>
+
+    <section class="panel overview-panel" aria-labelledby="overview-heading">
+      <div class="overview-head">
+        <h2 id="overview-heading">Overview</h2>
+        <p class="panel-sub" id="view-label">—</p>
+      </div>
+      <div id="overview-chart" class="overview-canvas" role="img" aria-label="Full history overview with the visible window highlighted"></div>
+    </section>
+
+    <section class="panel" id="panel-extra" aria-labelledby="more-heading" hidden>
+      <div class="panel-head">
+        <div>
+          <h2 id="more-heading">More charts</h2>
+          <p class="panel-sub">Power reads positive while discharging, negative while charging</p>
+        </div>
+      </div>
+      <div class="subchart-label"><span>Power draw</span><span>W</span></div>
+      <div id="chart-power" class="chart" role="img" aria-label="Power draw over time"></div>
+      <div class="subchart-label"><span>Pack voltage</span><span>V</span></div>
+      <div id="chart-voltage" class="chart" role="img" aria-label="Pack voltage over time"></div>
+      <div class="subchart-label"><span>Fan speed · Fan 1 solid, Fan 2 dashed</span><span>RPM</span></div>
+      <div id="chart-fan" class="chart" role="img" aria-label="Fan speeds over time"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="health-heading">
+      <div class="panel-head">
+        <div>
+          <h2 id="health-heading">Battery health</h2>
+          <p class="panel-sub">Reported full-charge capacity over time · Wh</p>
+        </div>
+        <button class="btn btn-sm health-toggle" id="health-toggle" type="button" aria-expanded="true" aria-controls="health-body">Hide</button>
+      </div>
+      <div class="health-body" id="health-body">
+        <div class="health-stats">
+          <div class="hstat"><div class="h-label">Current full capacity</div><div class="h-val" id="h-now">—</div></div>
+          <div class="hstat"><div class="h-label">First logged</div><div class="h-val" id="h-first">—</div></div>
+          <div class="hstat"><div class="h-label">Change since first</div><div class="h-val" id="h-change">—</div></div>
+        </div>
+        <div id="chart-health" class="chart chart-health" role="img" aria-label="Battery full-charge capacity over time"></div>
+      </div>
+    </section>
+
+    <details class="data-details" id="data-details">
+      <summary>Data for this window</summary>
+      <p class="table-note" id="table-note">Latest samples in the visible window.</p>
+      <div class="table-scroll">
+        <table id="data-table" aria-label="Sample rows in the visible window">
+          <thead>
+            <tr>
+              <th scope="col">Time</th><th scope="col">Battery</th><th scope="col">State</th><th scope="col">Power</th>
+              <th scope="col">CPU</th><th scope="col">GPU</th><th scope="col">NVMe</th><th scope="col">WiFi</th>
+              <th scope="col">PCH</th><th scope="col">Fans (rpm)</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
+
+    <footer class="foot">
+      <span>__WINDOW_NOTE__</span>
+      <span>Generated __GENERATED__</span>
+    </footer>
+  </main>
+</div>
+<div id="tooltip" class="tooltip" role="status" hidden></div>
+<script type="application/octet-stream" id="battery-data-b64">__DATA_B64__</script>
+<script>
+(async () => {
+  'use strict';
+  const META = __META__;
+  const HEALTH_META = __HEALTH__;
+
+  async function decodeRows() {
+    const node = document.getElementById('battery-data-b64');
+    const b64 = (node ? node.textContent : '').replace(/\s+/g, '');
+    if (!b64) return [];
+    if (typeof DecompressionStream === 'undefined') {
+      throw new Error('This browser does not support DecompressionStream (gzip). Open the file in a current Chrome, Edge, Firefox, or Safari.');
+    }
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const text = await new Response(stream).text();
+    return JSON.parse(text);
+  }
+
+  let DATA;
+  try {
+    DATA = await decodeRows();
+  } catch (err) {
+    const f = document.getElementById('finding');
+    if (f) f.textContent = 'Could not load the embedded data snapshot: ' + (err && err.message ? err.message : err);
+    return;
+  }
+  const RAW = DATA.map((r) => ({
+    t: r[0], s: r[1], v: r[2], w: r[3], a: r[4], st: r[5] || '',
+    e: r[6], fu: r[7], c: r[8], g: r[9], n: r[10], p: r[11], f: r[12],
+    n1: r[13], n2: r[14], n3: r[15], fan1: r[16], fan2: r[17], ev: r[18] || '',
+  })).filter((r) => Number.isFinite(r.t)).sort((a, b) => a.t - b.t);
+  const N = RAW.length;
+  const DOMAIN = N ? { t0: RAW[0].t, t1: RAW[N - 1].t } : { t0: Math.floor(Date.now() / 1000) - 3600, t1: Math.floor(Date.now() / 1000) };
+  const RANGES = { '30m': 1800, '1h': 3600, '3h': 10800, '6h': 21600, '12h': 43200, '24h': 86400, all: 'all' };
+  const MIN_SPAN = 60;
+  const GAP = 300;
+  const STORAGE_KEY = 'battery-thermal-dashboard-v3';
+  const THEME_KEY = 'battery-thermal-theme';
+  const PAD = { l: 46, r: 14, t: 14, b: 28 };
+  const $ = (id) => document.getElementById(id);
+  const tooltip = $('tooltip');
+
+  const T_SERIES = [
+    { key: 'cpu', label: 'CPU', colorVar: '--cpu', get: (r) => r.c },
+    { key: 'gpu', label: 'GPU', colorVar: '--gpu', get: (r) => r.g },
+    { key: 'nvme', label: 'NVMe hottest', colorVar: '--nvme', get: (r) => r.n },
+    { key: 'wifi', label: 'WiFi', colorVar: '--muted', get: (r) => r.f, dash: '2 4' },
+    { key: 'pch', label: 'PCH', colorVar: '--muted', get: (r) => r.p, dash: '7 3' },
+    { key: 'nvme_1', label: 'NVMe 1', colorVar: '--nvme', get: (r) => r.n1, dash: '6 4' },
+    { key: 'nvme_2', label: 'NVMe 2', colorVar: '--nvme', get: (r) => r.n2, dash: '2 3' },
+    { key: 'nvme_3', label: 'NVMe 3', colorVar: '--nvme', get: (r) => r.n3, dash: '8 3 2 3' },
+  ];
+  const HOT_SERIES = [
+    { key: 'cpu', label: 'CPU', get: (r) => r.c },
+    { key: 'gpu', label: 'GPU', get: (r) => r.g },
+    { key: 'nvme', label: 'NVMe', get: (r) => r.n },
+    { key: 'wifi', label: 'WiFi', get: (r) => r.f },
+    { key: 'pch', label: 'PCH', get: (r) => r.p },
+  ];
+  const FAN_SERIES = [
+    { key: 'fan1', label: 'Fan 1', colorVar: '--muted', get: (r) => r.fan1, width: 2 },
+    { key: 'fan2', label: 'Fan 2', colorVar: '--muted', get: (r) => r.fan2, dash: '6 4', width: 2 },
+  ];
+  const HEALTH = (() => {
+    if (!HEALTH_META || !Array.isArray(HEALTH_META.points) || !HEALTH_META.points.length) return null;
+    const points = HEALTH_META.points.map((p) => ({ t: p[0], v: p[1] })).filter((p) => Number.isFinite(p.t) && Number.isFinite(p.v)).sort((a, b) => a.t - b.t);
+    if (!points.length) return null;
+    return { firstT: points[0].t, lastT: Math.max(Number(HEALTH_META.lastT) || points[points.length - 1].t, points[points.length - 1].t), points };
+  })();
+  function healthValueAt(t) {
+    if (!HEALTH) return null;
+    const pts = HEALTH.points;
+    if (t <= pts[0].t) return pts[0].v;
+    let lo = 0, hi = pts.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (pts[mid].t <= t) lo = mid; else hi = mid - 1; }
+    return pts[lo].v;
+  }
+
+  // ---------- small helpers ----------
+  const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const avg = (arr) => arr.reduce((a, b) => a + b, 0) / arr.length;
+  const cap = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+  const fmtClock = (t) => { const d = new Date(t * 1000); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+  const fmtDate = (t) => { const d = new Date(t * 1000); return d.toLocaleDateString('en-IN', { month: 'short', day: 'numeric' }); };
+  const fmtTipTime = (t) => fmtDate(t) + ', ' + fmtClock(t);
+  const fmtNum = (v, d = 1) => (v == null || !Number.isFinite(v)) ? '—' : Number(v).toFixed(d);
+  const minus = (s) => String(s).replace('-', '\u2212');
+  const fmtSigned = (v, d = 1) => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '\u2212' : '') + Math.abs(v).toFixed(d);
+  const fmtTemp = (v) => v == null ? '—' : (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, '') + '°C';
+  const fmtTempNum = (v) => v == null ? null : (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, '');
+  const fmtHours = (h) => !Number.isFinite(h) ? '—' : h >= 1 ? h.toFixed(1) + ' h' : Math.round(h * 60) + ' min';
+  const fmtGap = (sec) => sec >= 86400 ? (sec / 86400).toFixed(1) + 'd' : sec >= 3600 ? (sec / 3600).toFixed(1) + 'h' : Math.round(sec / 60) + 'm';
+  const fmtRpmShort = (v) => v == null ? '—' : v >= 1000 ? (v / 1000).toFixed(1) + 'k' : Math.round(v).toString();
+  const fmtRpmExact = (v) => v == null ? '—' : Math.round(v) + ' rpm';
+  const stateText = (r) => {
+    const st = (r.st || '').toLowerCase();
+    if (st.includes('discharg')) return 'Discharging';
+    if (st.includes('charg')) return 'Charging';
+    if (st === 'full') return 'Full';
+    return cap(st || 'Unknown');
+  };
+  const localInputValue = (t) => { const d = new Date(t * 1000); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+  const isoLocal = (t) => {
+    const d = new Date(t * 1000);
+    const off = -d.getTimezoneOffset();
+    const sign = off >= 0 ? '+' : '-';
+    const abs = Math.abs(off);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()) + sign + pad2(Math.floor(abs / 60)) + ':' + pad2(abs % 60);
+  };
+
+  function nearestIndex(rows, t) {
+    if (!rows.length) return -1;
+    let lo = 0, hi = rows.length - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (rows[mid].t < t) lo = mid + 1; else hi = mid; }
+    if (lo > 0 && Math.abs(rows[lo - 1].t - t) <= Math.abs(rows[lo].t - t)) lo--;
+    return lo;
+  }
+  function nearestRowTime(t) { if (!N) return null; return RAW[nearestIndex(RAW, t)].t; }
+  function nearestRowIn(rows, t) { if (!rows.length) return null; return rows[nearestIndex(rows, t)]; }
+
+  function minMax(vals) {
+    let lo = Infinity, hi = -Infinity;
+    for (const v of vals) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    return [lo, hi];
+  }
+  function niceTicks(min, max, count = 4) {
+    if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 1];
+    if (min === max) { min -= 1; max += 1; }
+    const raw = (max - min) / count;
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) || 10 * mag;
+    let lo = Math.floor(min / step) * step;
+    let hi = Math.ceil(max / step) * step;
+    if (hi <= max) hi += step;
+    if (lo > min) lo -= step;
+    const out = [];
+    for (let v = lo; v <= hi + step / 2; v += step) out.push(+v.toFixed(6));
+    return { ticks: out, step };
+  }
+  function stepDecimals(step) {
+    const a = Math.abs(step);
+    if (Math.abs(a - Math.round(a)) < 1e-9) return 0;
+    if (Math.abs(a * 10 - Math.round(a * 10)) < 1e-9) return 1;
+    return 2;
+  }
+  function timeTicks(t0, t1, plotW) {
+    const span = Math.max(t1 - t0, 1);
+    const target = Math.max(3, Math.min(6, Math.floor(plotW / 95)));
+    const steps = [60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 21600, 43200, 86400, 2 * 86400, 7 * 86400, 14 * 86400, 30 * 86400];
+    let step = steps[steps.length - 1];
+    for (const s of steps) { if (span / s <= target) { step = s; break; } }
+    let start;
+    if (step >= 86400) {
+      const d = new Date(t0 * 1000);
+      d.setHours(0, 0, 0, 0);
+      let ts = Math.floor(d.getTime() / 1000);
+      while (ts < t0) ts += 86400;
+      start = ts;
+    } else {
+      const d = new Date(t0 * 1000);
+      d.setSeconds(0, 0);
+      const sod = d.getHours() * 3600 + d.getMinutes() * 60;
+      const add = (step - (sod % step)) % step;
+      start = Math.floor(d.getTime() / 1000) + add;
+      if (start < t0) start += step;
+    }
+    const ticks = [];
+    for (let t = start; t <= t1 + 1; t += step) ticks.push(t);
+    return { ticks, step };
+  }
+
+  // ---------- state / persisted preference ----------
+  function adaptivePreset() {
+    const withTemp = RAW.filter((r) => r.c != null || r.g != null || r.n != null || r.f != null || r.p != null || r.n1 != null || r.n2 != null || r.n3 != null);
+    if (!withTemp.length) return '3h';
+    // Measure only the most recent continuous run of temperature samples, so a
+    // fresh boot doesn't open on a wide window that is mostly "no samples".
+    const lastT = withTemp[withTemp.length - 1].t;
+    let start = lastT;
+    for (let i = withTemp.length - 2; i >= 0; i--) {
+      if (withTemp[i + 1].t - withTemp[i].t > GAP) break;
+      start = withTemp[i].t;
+    }
+    const span = lastT - start;
+    if (span < 45 * 60) return '30m';
+    if (span < 2 * 3600) return '1h';
+    return '3h';
+  }
+  const initialPreset = adaptivePreset();
+  const state = {
+    initialPreset,
+    preset: initialPreset,
+    view: { t0: DOMAIN.t0, t1: DOMAIN.t1 },
+    hoverT: null,
+    hoverChart: null,
+    pointer: { x: 0, y: 0 },
+    pinnedT: null,
+    measureMode: false,
+    measureA: null,
+    measureB: null,
+    boxMode: false,
+    more: false,
+    visible: { cpu: true, gpu: true, nvme: true, wifi: false, pch: false, nvme_1: false, nvme_2: false, nvme_3: false },
+    dragBox: null,
+    geom: {},
+    healthHoverT: null,
+    theme: 'system',
+  };
+
+  function readTheme() {
+    try { const v = localStorage.getItem(THEME_KEY); return v === 'light' || v === 'dark' || v === 'system' ? v : 'system'; } catch (e) { return 'system'; }
+  }
+  function nextTheme(theme) { return theme === 'system' ? 'light' : theme === 'light' ? 'dark' : 'system'; }
+  function updateThemeButton() {
+    const labels = { system: 'System', light: 'Light', dark: 'Dark' };
+    const btn = $('theme-toggle'); const text = $('theme-text');
+    if (!btn) return;
+    const cur = labels[state.theme] || 'System', nxt = labels[nextTheme(state.theme)];
+    text.textContent = cur;
+    btn.title = 'Theme: ' + cur + ' — switch to ' + nxt;
+    btn.setAttribute('aria-label', 'Theme: ' + cur + ' — switch to ' + nxt);
+  }
+  function applyTheme(theme, redraw = true) {
+    state.theme = theme === 'light' || theme === 'dark' ? theme : 'system';
+    document.documentElement.dataset.theme = state.theme;
+    try { localStorage.setItem(THEME_KEY, state.theme); } catch (e) {}
+    updateThemeButton();
+    if (redraw) { const rows = viewRows(); redrawCharts(rows); drawOverview(); drawHealthChart(); }
+  }
+
+  function loadSaved() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || {}; } catch (e) { return {}; }
+  }
+  let saveTimer = null;
+  function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(saveState, 180); }
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ preset: state.preset, view: state.view, visible: state.visible, more: state.more }));
+    } catch (e) {}
+  }
+
+  function fitView(t0, t1) {
+    const total = Math.max(DOMAIN.t1 - DOMAIN.t0, 1);
+    const minS = Math.min(MIN_SPAN, total);
+    let span = Math.max(minS, Math.min(Number.isFinite(t1 - t0) ? t1 - t0 : total, total));
+    t0 = Math.max(DOMAIN.t0, Math.min(Number.isFinite(t0) ? t0 : DOMAIN.t0, DOMAIN.t1 - span));
+    return { t0, t1: t0 + span };
+  }
+  function presetWindow(key) {
+    if (!N || key === 'all') return { t0: DOMAIN.t0, t1: DOMAIN.t1 };
+    const sec = RANGES[key] || 10800;
+    const total = DOMAIN.t1 - DOMAIN.t0;
+    const span = Math.min(sec, Math.max(total, Math.min(MIN_SPAN, total)));
+    return fitView(DOMAIN.t1 - span, DOMAIN.t1);
+  }
+  function viewRows() {
+    const { t0, t1 } = state.view;
+    let lo = 0, hi = N;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (RAW[mid].t < t0) lo = mid + 1; else hi = mid; }
+    const a = lo;
+    lo = a; hi = N;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (RAW[mid].t <= t1) lo = mid + 1; else hi = mid; }
+    return RAW.slice(a, lo);
+  }
+
+  // ---------- canvas helpers ----------
+  let FONT_FAMILY = 'system-ui, sans-serif';
+  function prepareCanvas(canvas, cssW, height) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const pw = Math.max(1, Math.round(cssW * dpr));
+    const ph = Math.max(1, Math.round(height * dpr));
+    if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+    canvas.style.height = height + 'px';
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, height);
+    return { ctx, dpr, cssW, height };
+  }
+  function setChartFont(ctx, size, weight) {
+    ctx.font = (weight ? weight + ' ' : '') + size + 'px ' + FONT_FAMILY;
+  }
+  function drawEmptyText(ctx, w, height, text) {
+    ctx.fillStyle = cssVar('--muted');
+    setChartFont(ctx, 13);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, w / 2, height / 2);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+  }
+  function fillRoundRect(ctx, x, y, w, h, r, color) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.lineTo(x + w - rr, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+    ctx.lineTo(x + w, y + h - rr);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    ctx.lineTo(x + rr, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+    ctx.lineTo(x, y + rr);
+    ctx.quadraticCurveTo(x, y, x + rr, y);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  function genericEmpty(rows, activeCount, noDataText, hiddenText) {
+    if (!rows.length) return 'No samples in this window. Try a wider range or pan to data.';
+    if (hiddenText && !activeCount) return hiddenText;
+    if (!activeCount) return noDataText || 'No readings in this window.';
+    return 'Need at least two samples in this window.';
+  }
+
+  function buildSegments(rows, get, X, Y, breakGap = GAP) {
+    const segs = [];
+    let cur = [], prevT = null;
+    for (const r of rows) {
+      const v = get(r);
+      if (v == null) { if (cur.length) { segs.push(cur); cur = []; } prevT = null; continue; }
+      if (prevT != null && r.t - prevT > breakGap) { if (cur.length) { segs.push(cur); cur = []; } }
+      cur.push({ t: r.t, v, x: X(r.t), y: Y(v), r });
+      prevT = r.t;
+    }
+    if (cur.length) segs.push(cur);
+    return segs;
+  }
+
+  // ---------- chart definitions ----------
+  function activeTempSeries() { return T_SERIES.filter((s) => state.visible[s.key]); }
+
+  function chartCfg(id) {
+    if (id === 'chart-battery') {
+      return {
+        id, kind: 'battery', height: 240,
+        fixedTicks: [0, 25, 50, 75, 100], tickFmt: (v) => v + '%',
+        series: [{ key: 's', label: 'Charge', colorVar: '--accent', get: (r) => r.s, lineWidth: 2 }],
+        bands: true, gaps: true,
+        refLines: [{ value: 20, label: '20% low battery' }],
+        emptyMsg: (rows, activeCount) => genericEmpty(rows, activeCount, 'No battery readings in this window.'),
+      };
+    }
+    if (id === 'chart-temp') {
+      return {
+        id, kind: 'temp', height: 240,
+        series: activeTempSeries(),
+        domainPad: 1.5, minSpan: 12, tickCount: 4,
+        gaps: true, peak: true,
+        emptyMsg: (rows, activeCount) => {
+          const any = T_SERIES.some((s) => rows.some((r) => s.get(r) != null));
+          if (!rows.length) return 'No samples in this window. Try a wider range or pan to data.';
+          if (!any) return 'No temperature readings in this window yet.';
+          if (!activeCount) return 'All temperature lines are hidden. Select a chip above to show one.';
+          return 'Need at least two samples in this window.';
+        },
+      };
+    }
+    if (id === 'chart-power') {
+      return {
+        id, kind: 'power', height: 150,
+        includeZero: true, minSpan: 10, tickCount: 3, gaps: true,
+        series: [{ key: 'w', label: 'Power', colorVar: '--accent', get: (r) => r.w, lineWidth: 2 }],
+        emptyMsg: (rows, activeCount) => genericEmpty(rows, activeCount, 'No power readings in this window.'),
+      };
+    }
+    if (id === 'chart-voltage') {
+      return {
+        id, kind: 'voltage', height: 150,
+        minSpan: 0.3, tickCount: 3, gaps: true,
+        series: [{ key: 'v', label: 'Voltage', colorVar: '--ink', get: (r) => r.v, lineWidth: 2 }],
+        emptyMsg: (rows, activeCount) => genericEmpty(rows, activeCount, 'No voltage readings in this window.'),
+      };
+    }
+    if (id === 'chart-fan') {
+      return {
+        id, kind: 'fan', height: 150,
+        minSpan: 200, tickCount: 3, gaps: true,
+        series: FAN_SERIES,
+        emptyMsg: (rows, activeCount) => genericEmpty(rows, activeCount, 'No fan-speed readings in this window yet.'),
+      };
+    }
+    return null;
+  }
+
+  function mainChartIds() { return ['chart-battery', 'chart-temp'].concat(state.more ? ['chart-power', 'chart-voltage', 'chart-fan'] : []); }
+
+  function tickLabelFor(v, step, cfg) {
+    if (cfg.tickFmt) return cfg.tickFmt(v);
+    return v.toFixed(stepDecimals(step));
+  }
+
+  // ---------- main canvas chart renderer ----------
+  const baseCache = {};
+  function colorsKey() {
+    return ['--accent', '--ink', '--muted', '--grid', '--surface', '--cpu', '--gpu', '--nvme'].map(cssVar).join('|');
+  }
+
+  // When a visible window has far more points than pixels, draw one min/max
+  // envelope per pixel column. Hover, pin and measure still use the raw rows.
+  function renderSegments(rows, get, X, Y, plotW) {
+    const dense = rows.length > plotW * 1.5;
+    if (!dense) return buildSegments(rows, get, X, Y);
+    const segs = [];
+    let cur = [], prevT = null, col = null, bucket = [];
+    const flushBucket = () => {
+      if (!bucket.length) return;
+      let minP = bucket[0], maxP = bucket[0];
+      for (const p of bucket) {
+        if (p.v < minP.v) minP = p;
+        if (p.v > maxP.v) maxP = p;
+      }
+      const picks = [bucket[0], ...(minP.t <= maxP.t ? [minP, maxP] : [maxP, minP]), bucket[bucket.length - 1]];
+      const uniq = [];
+      for (const p of picks) if (!uniq.includes(p)) uniq.push(p);
+      for (const p of uniq) cur.push(p);
+      bucket = [];
+    };
+    const flushSeg = () => {
+      flushBucket();
+      if (cur.length) { segs.push(cur); cur = []; }
+      col = null;
+    };
+    for (const r of rows) {
+      const v = get(r);
+      if (v == null) { flushSeg(); prevT = null; continue; }
+      if (prevT != null && r.t - prevT > GAP) flushSeg();
+      const x = X(r.t), y = Y(v);
+      const c = Math.round(x);
+      if (col !== null && c !== col) flushBucket();
+      col = c;
+      bucket.push({ t: r.t, v, x, y });
+      prevT = r.t;
+    }
+    flushSeg();
+    return segs;
+  }
+
+  function drawChart(id, rows) {
+    const el = $(id);
+    if (!el || !el.clientWidth) return;
+    let canvas = el.querySelector('canvas');
+    if (!canvas) {
+      canvas = document.createElement('canvas');
+      canvas.title = 'Wheel or pinch to zoom · drag to pan · Shift+drag to box zoom · click to pin · double-click to reset';
+      el.appendChild(canvas);
+      bindMainEvents(id, canvas);
+    }
+    const cfg = chartCfg(id);
+    if (!cfg) return;
+    const height = cfg.height;
+    const cssW = Math.max(260, Math.floor(el.clientWidth));
+    const { ctx, dpr } = prepareCanvas(canvas, cssW, height);
+    const { t0, t1 } = state.view;
+    const ck = colorsKey();
+    const seriesKey = cfg.series.map((s) => s.key + ':' + (s.colorVar || '') + ':' + (s.dash || '') + ':' + (s.lineWidth || 2)).join(',');
+    const cacheKey = [id, t0, t1, cssW, height, ck, seriesKey].join('|');
+    const cached = baseCache[id];
+    if (cached && cached.key === cacheKey && state.geom[id]) {
+      ctx.drawImage(cached.canvas, 0, 0, cssW, height);
+      const geom = state.geom[id];
+      geom.canvas = canvas; geom.ctx = ctx; geom.rows = rows;
+      drawChartOverlays(geom);
+      return;
+    }
+    const plotW = cssW - PAD.l - PAD.r;
+    const plotH = height - PAD.t - PAD.b;
+    const series = cfg.series.map((s) => ({ ...s, color: cssVar(s.colorVar) })).filter((s) => rows.some((r) => s.get(r) != null));
+    if (!rows.length || rows.length < 2 || !series.length || t1 <= t0) {
+      drawEmptyText(ctx, cssW, height, cfg.emptyMsg(rows, series.length));
+      state.geom[id] = null;
+      delete baseCache[id];
+      return;
+    }
+    const X = (t) => PAD.l + ((t - t0) / (t1 - t0)) * plotW;
+    let ticks, lo, hi, step;
+    if (cfg.fixedTicks) {
+      ticks = cfg.fixedTicks; lo = ticks[0]; hi = ticks[ticks.length - 1]; step = ticks[1] - ticks[0];
+    } else {
+      const vals = [];
+      for (const s of series) for (const r of rows) { const v = s.get(r); if (v != null) vals.push(v); }
+      let [minV, maxV] = minMax(vals);
+      if (cfg.includeZero) minV = Math.min(0, minV);
+      const span = Math.max(maxV - minV, cfg.minSpan || 1);
+      const pad = span * 0.08;
+      const nt = niceTicks(minV - ((cfg.includeZero && minV === 0) ? 0 : pad), maxV + pad, cfg.tickCount || 4);
+      ticks = nt.ticks; step = nt.step; lo = ticks[0]; hi = ticks[ticks.length - 1];
+    }
+    if (hi === lo) hi = lo + 1;
+    const Y = (v) => PAD.t + (1 - (v - lo) / (hi - lo)) * plotH;
+
+    const off = document.createElement('canvas');
+    off.width = Math.max(1, Math.round(cssW * dpr));
+    off.height = Math.max(1, Math.round(height * dpr));
+    const bx = off.getContext('2d');
+    bx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bx.clearRect(0, 0, cssW, height);
+
+    // background AC bands
+    if (cfg.bands) {
+      bx.fillStyle = cssVar('--accent');
+      bx.globalAlpha = 0.07;
+      let start = null;
+      for (let i = 0; i < rows.length; i++) {
+        if (rows[i].a && start == null) start = rows[i].t;
+        else if (!rows[i].a && start != null) {
+          const x0 = X(Math.max(t0, start)), x1 = X(Math.min(t1, rows[i].t));
+          if (x1 > x0) bx.fillRect(x0, PAD.t, x1 - x0, plotH);
+          start = null;
+        }
+      }
+      if (start != null) {
+        const x0 = X(Math.max(t0, start)), x1 = X(t1);
+        if (x1 > x0) bx.fillRect(x0, PAD.t, x1 - x0, plotH);
+      }
+      bx.globalAlpha = 1;
+    }
+
+    // gaps where the logger has no samples (including edges of the view)
+    if (cfg.gaps) {
+      const gaps = [];
+      if (rows[0].t - t0 > GAP) gaps.push({ from: t0, to: rows[0].t, dt: rows[0].t - t0 });
+      for (let i = 1; i < rows.length; i++) {
+        const dt = rows[i].t - rows[i - 1].t;
+        if (dt > GAP) gaps.push({ from: rows[i - 1].t, to: rows[i].t, dt });
+      }
+      if (t1 - rows[rows.length - 1].t > GAP) gaps.push({ from: rows[rows.length - 1].t, to: t1, dt: t1 - rows[rows.length - 1].t });
+      for (const gap of gaps) {
+        const x0 = X(gap.from), x1 = X(gap.to);
+        if (x1 - x0 < 1) continue;
+        bx.fillStyle = cssVar('--muted');
+        bx.globalAlpha = 0.10;
+        bx.fillRect(x0, PAD.t, x1 - x0, plotH);
+        bx.globalAlpha = 1;
+        if (x1 - x0 > 96) {
+          bx.save();
+          bx.beginPath(); bx.rect(x0, PAD.t, x1 - x0, plotH); bx.clip();
+          bx.fillStyle = cssVar('--muted');
+          setChartFont(bx, 13);
+          bx.textAlign = 'center'; bx.textBaseline = 'top';
+          bx.fillText('no samples · ' + fmtGap(gap.dt), (x0 + x1) / 2, PAD.t + 8);
+          bx.restore();
+        }
+      }
+    }
+
+    // gridlines and y ticks
+    for (const v of ticks) {
+      const yy = Math.round(Y(v)) + 0.5;
+      bx.strokeStyle = cssVar('--grid');
+      bx.lineWidth = 1;
+      bx.beginPath(); bx.moveTo(PAD.l, yy); bx.lineTo(cssW - PAD.r, yy); bx.stroke();
+      bx.fillStyle = cssVar('--muted');
+      setChartFont(bx, 13);
+      bx.textAlign = 'right'; bx.textBaseline = 'middle';
+      bx.fillText(tickLabelFor(v, step, cfg), PAD.l - 9, yy);
+    }
+
+    // reference lines
+    if (cfg.refLines) {
+      for (const ref of cfg.refLines) {
+        const yy = Y(ref.value);
+        if (yy < PAD.t - 1 || yy > height - PAD.b + 1) continue;
+        bx.save();
+        bx.strokeStyle = cssVar('--muted'); bx.globalAlpha = 0.75; bx.lineWidth = 1; bx.setLineDash([4, 4]);
+        bx.beginPath(); bx.moveTo(PAD.l, Math.round(yy) + 0.5); bx.lineTo(cssW - PAD.r, Math.round(yy) + 0.5); bx.stroke();
+        bx.restore();
+        bx.fillStyle = cssVar('--muted');
+        setChartFont(bx, 13);
+        bx.textAlign = 'right'; bx.textBaseline = 'bottom';
+        bx.fillText(ref.label, cssW - PAD.r, yy - 5);
+      }
+    }
+
+    // data lines
+    for (const s of series) {
+      const segs = renderSegments(rows, s.get, X, Y, plotW);
+      bx.save();
+      bx.strokeStyle = s.color;
+      bx.lineWidth = s.lineWidth || 2;
+      bx.lineJoin = 'round'; bx.lineCap = 'round';
+      bx.setLineDash(s.dash ? s.dash.split(' ').map(Number) : []);
+      for (const seg of segs) {
+        if (seg.length === 1) {
+          bx.beginPath(); bx.arc(seg[0].x, seg[0].y, 2.5, 0, Math.PI * 2); bx.fillStyle = s.color; bx.fill();
+          continue;
+        }
+        bx.beginPath();
+        bx.moveTo(seg[0].x, seg[0].y);
+        for (let i = 1; i < seg.length; i++) bx.lineTo(seg[i].x, seg[i].y);
+        bx.stroke();
+      }
+      bx.restore();
+    }
+
+    // peak marker label (hottest visible temperature in this window)
+    if (cfg.peak) {
+      let hot = null;
+      for (const s of series) for (const r of rows) {
+        const v = s.get(r);
+        if (v != null && (!hot || v > hot.v)) hot = { v, t: r.t, label: s.label, color: s.color };
+      }
+      if (hot) {
+        const hx = X(hot.t), hy = Y(hot.v);
+        bx.beginPath(); bx.arc(hx, hy, 3.6, 0, Math.PI * 2);
+        bx.fillStyle = hot.color; bx.fill();
+        const label = 'Peak ' + fmtTemp(hot.v) + ' · ' + fmtClock(hot.t);
+        setChartFont(bx, 13);
+        const tw = bx.measureText(label).width;
+        const tx = clamp(hx - tw / 2, PAD.l + 4, cssW - PAD.r - tw - 6);
+        let ty = hy - 30;
+        if (ty < PAD.t + 2) ty = hy + 10;
+        fillRoundRect(bx, tx - 6, ty, tw + 12, 22, 6, cssVar('--surface'));
+        bx.fillStyle = cssVar('--ink');
+        bx.textAlign = 'left'; bx.textBaseline = 'top';
+        bx.fillText(label, tx, ty + 3);
+      }
+    }
+
+    // time axis labels
+    const tt = timeTicks(t0, t1, plotW);
+    let lastRight = -1e9;
+    bx.fillStyle = cssVar('--muted');
+    setChartFont(bx, 13);
+    bx.textBaseline = 'alphabetic'; bx.textAlign = 'left';
+    for (const tk of tt.ticks) {
+      if (tk < t0 || tk > t1) continue;
+      const label = tt.step >= 86400 ? fmtDate(tk) : fmtClock(tk);
+      const tw = bx.measureText(label).width;
+      const left = clamp(X(tk) - tw / 2, PAD.l, cssW - PAD.r - tw);
+      if (left < lastRight + 8) continue;
+      bx.fillText(label, left, height - 7);
+      lastRight = left + tw;
+    }
+
+    baseCache[id] = { key: cacheKey, canvas: off };
+    ctx.drawImage(off, 0, 0, cssW, height);
+    const geom = { id, canvas, ctx, w: cssW, h: height, padL: PAD.l, padR: PAD.r, padT: PAD.t, padB: PAD.b, pw: plotW, ph: plotH, t0, t1, X, Y, rows, series };
+    state.geom[id] = geom;
+    drawChartOverlays(geom);
+  }
+
+  function drawChartOverlays(geom) {
+    const { id, ctx, w: cssW, h: height, padL, padR, padT, padB, pw: plotW, ph: plotH, t0, t1, X, Y, rows, series } = geom;
+    const drawPointForSeries = (row, radius) => {
+      for (const s of series) {
+        const v = s.get(row);
+        if (v == null) continue;
+        const xx = X(row.t), yy = Y(v);
+        if (xx < PAD.l - 1 || xx > cssW - PAD.r + 1) continue;
+        ctx.beginPath(); ctx.arc(xx, yy, radius, 0, Math.PI * 2);
+        ctx.fillStyle = cssVar('--surface'); ctx.fill();
+        ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.stroke();
+      }
+    };
+    const drawVLine = (t, color, dash, alpha, label) => {
+      if (t < t0 || t > t1) return;
+      const x = X(t);
+      ctx.save();
+      ctx.strokeStyle = color; ctx.globalAlpha = alpha; ctx.lineWidth = 1; ctx.setLineDash(dash);
+      ctx.beginPath(); ctx.moveTo(x, PAD.t); ctx.lineTo(x, height - PAD.b); ctx.stroke();
+      ctx.restore();
+      if (label) {
+        setChartFont(ctx, 13, 600);
+        const tw = ctx.measureText(label).width;
+        const lx = clamp(x + 4, PAD.l + 2, cssW - PAD.r - tw);
+        fillRoundRect(ctx, lx - 3, PAD.t + 1, tw + 6, 19, 5, cssVar('--surface'));
+        ctx.fillStyle = color; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.fillText(label, lx, PAD.t + 3);
+      }
+    };
+
+    if (state.measureA != null) {
+      const a = nearestRowIn(rows, state.measureA);
+      if (state.measureB != null) {
+        const b = nearestRowIn(rows, state.measureB);
+        const xa = X(state.measureA), xb = X(state.measureB);
+        if (state.measureA >= t0 && state.measureA <= t1 && state.measureB >= t0 && state.measureB <= t1) {
+          ctx.fillStyle = cssVar('--accent'); ctx.globalAlpha = 0.07;
+          ctx.fillRect(Math.min(xa, xb), PAD.t, Math.abs(xb - xa), plotH);
+          ctx.globalAlpha = 1;
+        }
+        drawVLine(state.measureA, cssVar('--accent'), [2, 3], 0.8, 'A');
+        drawVLine(state.measureB, cssVar('--accent'), [2, 3], 0.8, 'B');
+        if (a) drawPointForSeries(a, 3.2);
+        if (b) drawPointForSeries(b, 3.2);
+      } else {
+        drawVLine(state.measureA, cssVar('--accent'), [2, 3], 0.8, 'A');
+        if (a) drawPointForSeries(a, 3.2);
+      }
+    }
+
+    if (state.pinnedT != null && state.pinnedT >= t0 && state.pinnedT <= t1) {
+      const pr = nearestRowIn(rows, state.pinnedT);
+      drawVLine(state.pinnedT, cssVar('--accent'), [4, 4], 0.75, null);
+      if (pr) {
+        for (const s of series) {
+          const v = s.get(pr); if (v == null) continue;
+          const xx = X(state.pinnedT), yy = Y(v);
+          ctx.beginPath(); ctx.arc(xx, yy, 3.6, 0, Math.PI * 2);
+          ctx.fillStyle = cssVar('--surface'); ctx.fill();
+          ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.stroke();
+        }
+      }
+    }
+
+    if (state.dragBox && state.dragBox.chartId === id) {
+      const bx0 = X(Math.max(t0, Math.min(state.dragBox.t0, state.dragBox.t1)));
+      const bx1 = X(Math.min(t1, Math.max(state.dragBox.t0, state.dragBox.t1)));
+      if (bx1 > bx0) {
+        ctx.fillStyle = cssVar('--accent'); ctx.globalAlpha = 0.13;
+        ctx.fillRect(bx0, PAD.t, bx1 - bx0, plotH);
+        ctx.globalAlpha = 0.8; ctx.strokeStyle = cssVar('--accent'); ctx.lineWidth = 1; ctx.setLineDash([4, 3]);
+        ctx.strokeRect(bx0 + 0.5, PAD.t + 0.5, Math.max(0, bx1 - bx0 - 1), plotH - 1);
+        ctx.globalAlpha = 1; ctx.setLineDash([]);
+      }
+    }
+
+    if (state.hoverT != null && state.hoverT >= t0 && state.hoverT <= t1 && rows.length) {
+      const hr = nearestRowIn(rows, state.hoverT);
+      if (hr) {
+        const hx = X(hr.t);
+        ctx.save();
+        ctx.strokeStyle = cssVar('--muted'); ctx.globalAlpha = 0.6; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(hx, PAD.t); ctx.lineTo(hx, height - PAD.b); ctx.stroke();
+        ctx.restore();
+        drawPointForSeries(hr, 4);
+      }
+    }
+  }
+
+  function redrawCharts(rows) {
+    const r = rows || viewRows();
+    for (const id of mainChartIds()) drawChart(id, r);
+  }
+
+  // ---------- overview navigator ----------
+  function overviewGeometry(canvas) {
+    const el = $('overview-chart');
+    const cssW = Math.max(260, Math.floor(el.clientWidth || 640));
+    const height = 76;
+    const { ctx, dpr } = prepareCanvas(canvas, cssW, height);
+    const padL = 10, padR = 10, padT = 8, padB = 22;
+    const pw = cssW - padL - padR, ph = height - padT - padB;
+    const X = (t) => padL + ((t - DOMAIN.t0) / Math.max(DOMAIN.t1 - DOMAIN.t0, 1)) * pw;
+    return { ctx, dpr, canvas, w: cssW, h: height, padL, padR, padT, padB, pw, ph, X };
+  }
+  let overviewCache = null;
+  function drawOverview() {
+    const el = $('overview-chart');
+    if (!el || !el.clientWidth) return;
+    let canvas = el.querySelector('canvas');
+    if (!canvas) {
+      canvas = document.createElement('canvas');
+      canvas.title = 'Drag the highlighted window to pan, drag its edges to resize, or click elsewhere to jump there';
+      el.appendChild(canvas);
+      bindOverviewEvents(canvas);
+    }
+    const g = overviewGeometry(canvas);
+    const ctx = g.ctx;
+    state.geom.overview = { ...g, t0: DOMAIN.t0, t1: DOMAIN.t1 };
+    const ckey = [g.w, g.h, colorsKey()].join('|');
+    if (!overviewCache || overviewCache.key !== ckey) {
+      const off = document.createElement('canvas');
+      off.width = Math.max(1, Math.round(g.w * g.dpr));
+      off.height = Math.max(1, Math.round(g.h * g.dpr));
+      const bx = off.getContext('2d');
+      bx.setTransform(g.dpr, 0, 0, g.dpr, 0, 0);
+      bx.clearRect(0, 0, g.w, g.h);
+      const yBase = g.padT + g.ph;
+      const stride = Math.max(1, Math.floor(RAW.length / (g.w * 2)));
+      const segs = [];
+      let cur = [], prevT = null;
+      for (let i = 0; i < RAW.length; i += stride) {
+        const r = RAW[i];
+        if (r.s == null) continue;
+        if (prevT != null && r.t - prevT > 6 * 3600) { if (cur.length) segs.push(cur); cur = []; }
+        cur.push({ x: g.X(r.t), y: g.padT + (1 - clamp(r.s, 0, 100) / 100) * g.ph });
+        prevT = r.t;
+      }
+      if (cur.length) segs.push(cur);
+      bx.save();
+      bx.fillStyle = cssVar('--accent'); bx.globalAlpha = 0.07;
+      for (const seg of segs) {
+        if (seg.length < 2) continue;
+        bx.beginPath(); bx.moveTo(seg[0].x, yBase);
+        for (const p of seg) bx.lineTo(p.x, p.y);
+        bx.lineTo(seg[seg.length - 1].x, yBase); bx.closePath(); bx.fill();
+      }
+      bx.restore();
+      bx.save();
+      bx.strokeStyle = cssVar('--muted'); bx.globalAlpha = 0.55; bx.lineWidth = 1.5; bx.lineJoin = 'round'; bx.lineCap = 'round';
+      for (const seg of segs) {
+        if (seg.length < 2) continue;
+        bx.beginPath(); bx.moveTo(seg[0].x, seg[0].y);
+        for (let i = 1; i < seg.length; i++) bx.lineTo(seg[i].x, seg[i].y);
+        bx.stroke();
+      }
+      bx.restore();
+      bx.fillStyle = cssVar('--muted'); setChartFont(bx, 13); bx.textBaseline = 'alphabetic';
+      bx.textAlign = 'left'; bx.fillText(fmtDate(DOMAIN.t0), g.padL, g.h - 6);
+      bx.textAlign = 'right'; bx.fillText(fmtDate(DOMAIN.t1), g.w - g.padR, g.h - 6);
+      overviewCache = { key: ckey, canvas: off };
+    }
+    ctx.drawImage(overviewCache.canvas, 0, 0, g.w, g.h);
+    const x0 = clamp(g.X(state.view.t0), g.padL, g.w - g.padR);
+    const x1 = clamp(g.X(state.view.t1), g.padL, g.w - g.padR);
+    ctx.fillStyle = cssVar('--accent'); ctx.globalAlpha = 0.14;
+    ctx.fillRect(x0, g.padT, Math.max(2, x1 - x0), g.ph);
+    ctx.globalAlpha = 0.7; ctx.strokeStyle = cssVar('--accent'); ctx.lineWidth = 1;
+    ctx.strokeRect(Math.round(x0) + 0.5, Math.round(g.padT) + 0.5, Math.max(1, Math.round(x1 - x0) - 1), Math.round(g.ph) - 1);
+    ctx.globalAlpha = 1;
+    for (const hx of [x0, x1]) fillRoundRect(ctx, hx - 3, g.padT + 5, 6, g.ph - 10, 3, cssVar('--accent'));
+  }
+
+  function bindOverviewEvents(canvas) {
+    let drag = null;
+    const hit = (clientX) => {
+      const g = state.geom.overview; if (!g) return 'jump';
+      const rect = canvas.getBoundingClientRect();
+      const x = clamp(clientX - rect.left, g.padL, g.w - g.padR);
+      const x0 = g.X(state.view.t0), x1 = g.X(state.view.t1);
+      const width = Math.max(0, x1 - x0);
+      // Resizing only when the window is wide enough to have distinct edges;
+      // a narrow window stays easy to grab and drag anywhere inside/around it.
+      if (width >= 24) {
+        const dL = Math.abs(x - x0), dR = Math.abs(x - x1);
+        if (dL <= 7 && dL <= dR) return 'left';
+        if (dR <= 7) return 'right';
+        if (x > x0 && x < x1) return 'pan';
+        return 'jump';
+      }
+      const grab = Math.max(0, (14 - width) / 2);
+      if (x >= x0 - grab && x <= x1 + grab) return 'pan';
+      return 'jump';
+    };
+    const cursorFor = (mode) => mode === 'left' || mode === 'right' ? 'ew-resize' : mode === 'pan' ? 'grab' : 'pointer';
+    const timeAt = (clientX) => {
+      const g = state.geom.overview; const rect = canvas.getBoundingClientRect();
+      const x = clamp(clientX - rect.left, g.padL, g.w - g.padR);
+      return g.t0 + ((x - g.padL) / g.pw) * (g.t1 - g.t0);
+    };
+    canvas.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== undefined && ev.pointerType === 'mouse' && ev.button !== 0) return;
+      const g = state.geom.overview; if (!g) return;
+      const mode = hit(ev.clientX);
+      if (mode === 'jump') {
+        const t = timeAt(ev.clientX);
+        const span = state.view.t1 - state.view.t0;
+        applyView(fitView(t - span / 2, t + span / 2), null);
+        drag = { mode: 'pan', startX: ev.clientX, startView: { ...state.view } };
+      } else {
+        drag = { mode, startX: ev.clientX, startView: { ...state.view } };
+      }
+      try { canvas.setPointerCapture(ev.pointerId); } catch (e) {}
+      ev.preventDefault();
+    });
+    canvas.addEventListener('pointermove', (ev) => {
+      const g = state.geom.overview; if (!g) return;
+      if (!drag) { canvas.style.cursor = cursorFor(hit(ev.clientX)); return; }
+      const dx = ev.clientX - drag.startX;
+      const total = g.t1 - g.t0;
+      let v;
+      if (drag.mode === 'pan') {
+        const dt = (dx / g.pw) * total;
+        v = fitView(drag.startView.t0 + dt, drag.startView.t1 + dt);
+      } else if (drag.mode === 'left') {
+        const t = timeAt(ev.clientX);
+        const minS = Math.min(MIN_SPAN, DOMAIN.t1 - DOMAIN.t0);
+        v = fitView(Math.min(t, drag.startView.t1 - minS), drag.startView.t1);
+      } else {
+        const t = timeAt(ev.clientX);
+        const minS = Math.min(MIN_SPAN, DOMAIN.t1 - DOMAIN.t0);
+        v = fitView(drag.startView.t0, Math.max(t, drag.startView.t0 + minS));
+      }
+      applyView(v, null);
+      ev.preventDefault();
+    });
+    const end = (ev) => {
+      if (drag) { drag = null; try { canvas.releasePointerCapture(ev.pointerId); } catch (e) {} saveState(); }
+    };
+    canvas.addEventListener('pointerup', end);
+    canvas.addEventListener('pointercancel', end);
+  }
+
+  // ---------- main chart interactions ----------
+  function clearTransientHover() {
+    state.hoverT = null;
+    state.hoverChart = null;
+    hideTooltip();
+  }
+
+  function bindMainEvents(id, canvas) {
+    const pointers = new Map();
+    let mode = null, drag = null, pinch = null, gesture = false;
+
+    const g = () => state.geom[id];
+    const localPos = (ev) => { const r = canvas.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; };
+    const timeAtPx = (geom, x) => geom.t0 + ((clamp(x, geom.padL, geom.w - geom.padR) - geom.padL) / geom.pw) * (geom.t1 - geom.t0);
+
+    canvas.addEventListener('pointerdown', (ev) => {
+      if (ev.button !== undefined && ev.pointerType === 'mouse' && ev.button !== 0) return;
+      const geom = g(); if (!geom) return;
+      const pos = localPos(ev);
+      pointers.set(ev.pointerId, pos);
+      try { canvas.setPointerCapture(ev.pointerId); } catch (e) {}
+      if (pointers.size === 2) {
+        const pts = [...pointers.values()];
+        const midX = (pts[0].x + pts[1].x) / 2;
+        drag = null; mode = 'pinch'; gesture = true;
+        pinch = {
+          startDist: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1,
+          startView: { ...state.view },
+          startMidT: timeAtPx(geom, midX),
+        };
+        clearTransientHover();
+        redrawCharts();
+        return;
+      }
+      if (pointers.size === 1 && !gesture) {
+        const t = timeAtPx(geom, pos.x);
+        mode = (state.boxMode || ev.shiftKey) ? 'box' : 'pan';
+        drag = { pointerId: ev.pointerId, startX: pos.x, startY: pos.y, startT: t, startView: { ...state.view }, moved: false };
+        clearTransientHover();
+        redrawCharts();
+        canvas.style.cursor = mode === 'box' ? 'crosshair' : 'grabbing';
+        ev.preventDefault();
+      }
+    });
+
+    canvas.addEventListener('pointermove', (ev) => {
+      const geom = g(); if (!geom) return;
+      const pos = localPos(ev);
+      if (!pointers.has(ev.pointerId)) {
+        const t = timeAtPx(geom, pos.x);
+        handleHoverMove(id, t, ev.clientX, ev.clientY);
+        return;
+      }
+      pointers.set(ev.pointerId, pos);
+      if (mode === 'pinch' && pinch && pointers.size >= 2) {
+        const pts = [...pointers.values()];
+        const midX = (pts[0].x + pts[1].x) / 2;
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
+        const scale = dist / pinch.startDist;
+        const span0 = pinch.startView.t1 - pinch.startView.t0;
+        const totalSpan = DOMAIN.t1 - DOMAIN.t0;
+        const newSpan = Math.max(Math.min(MIN_SPAN, totalSpan), Math.min(span0 / scale, totalSpan));
+        const frac = clamp((midX - PAD.l) / geom.pw, 0, 1);
+        applyView(fitView(pinch.startMidT - frac * newSpan, pinch.startMidT - frac * newSpan + newSpan), null);
+        ev.preventDefault();
+        return;
+      }
+      if (mode === 'pan' && drag) {
+        const dx = pos.x - drag.startX;
+        if (Math.abs(dx) > 3 || Math.abs(pos.y - drag.startY) > 3) drag.moved = true;
+        if (drag.moved) {
+          const span = drag.startView.t1 - drag.startView.t0;
+          const dt = -(dx / geom.pw) * span;
+          applyView(fitView(drag.startView.t0 + dt, drag.startView.t1 + dt), null);
+        }
+        ev.preventDefault();
+        return;
+      }
+      if (mode === 'box' && drag) {
+        if (Math.abs(pos.x - drag.startX) > 3) drag.moved = true;
+        const tNow = timeAtPx(geom, pos.x);
+        state.dragBox = { chartId: id, t0: Math.min(drag.startT, tNow), t1: Math.max(drag.startT, tNow) };
+        redrawCharts();
+        ev.preventDefault();
+      }
+    });
+
+    function endPointer(ev, cancelled) {
+      if (!pointers.has(ev.pointerId)) return;
+      const pos = localPos(ev);
+      pointers.delete(ev.pointerId);
+      try { canvas.releasePointerCapture(ev.pointerId); } catch (e) {}
+      if (mode === 'pinch') {
+        if (pointers.size === 0) { mode = null; pinch = null; gesture = false; }
+        return;
+      }
+      if ((mode === 'pan' || mode === 'box') && drag) {
+        const d = drag;
+        const wasMoved = d.moved || Math.hypot(pos.x - d.startX, pos.y - d.startY) > 4;
+        if (mode === 'box') {
+          const box = state.dragBox;
+          state.dragBox = null;
+          mode = null; drag = null; pointers.clear(); gesture = false;
+          const geom = g();
+          if (!cancelled && box && geom) {
+            const wPx = ((box.t1 - box.t0) / (geom.t1 - geom.t0 || 1)) * geom.pw;
+            if (wPx >= 8) {
+              if (state.boxMode) { state.boxMode = false; updateToolButtons(); }
+              applyView(fitView(box.t0, box.t1), null);
+              return;
+            }
+          }
+          redrawCharts();
+          return;
+        }
+        mode = null; drag = null;
+        if (!wasMoved && !cancelled) {
+          const geom = g();
+          if (geom) handleChartClick(timeAtPx(geom, pos.x));
+        }
+        pointers.clear(); gesture = false;
+        canvas.style.cursor = 'crosshair';
+        saveState();
+      }
+    }
+    canvas.addEventListener('pointerup', (ev) => endPointer(ev, false));
+    canvas.addEventListener('pointercancel', (ev) => { endPointer(ev, true); if (drag) { drag = null; mode = null; pointers.clear(); gesture = false; state.dragBox = null; canvas.style.cursor = 'crosshair'; redrawCharts(); } });
+    canvas.addEventListener('pointerleave', () => {
+      if (!pointers.size && state.hoverChart === id) {
+        clearTransientHover();
+        const rows = viewRows();
+        redrawCharts(rows);
+        renderReadout();
+      }
+    });
+    canvas.addEventListener('wheel', (ev) => {
+      ev.preventDefault();
+      const geom = g(); if (!geom) return;
+      const pos = localPos(ev);
+      const tAnchor = timeAtPx(geom, pos.x);
+      const dy = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaY;
+      const factor = Math.exp(clamp(dy * 0.0015, -0.7, 0.7));
+      const span = state.view.t1 - state.view.t0;
+      const totalSpan = DOMAIN.t1 - DOMAIN.t0;
+      const newSpan = Math.max(Math.min(MIN_SPAN, totalSpan), Math.min(span * factor, totalSpan));
+      const frac = clamp((pos.x - geom.padL) / geom.pw, 0, 1);
+      clearTransientHover();
+      applyView(fitView(tAnchor - frac * newSpan, tAnchor - frac * newSpan + newSpan), null);
+    }, { passive: false });
+    canvas.addEventListener('dblclick', (ev) => { ev.preventDefault(); resetView(); });
+  }
+
+  function handleHoverMove(id, t, clientX, clientY) {
+    const rows = viewRows();
+    const idx = nearestIndex(rows, t);
+    if (idx < 0) { clearTransientHover(); return; }
+    state.hoverT = rows[idx].t;
+    state.hoverChart = id;
+    state.pointer = { x: clientX, y: clientY };
+    redrawCharts(rows);
+    renderReadout();
+    updateTooltip(rows);
+  }
+
+  // ---------- click / pin / measure ----------
+  function handleChartClick(rawT) {
+    const rows = viewRows();
+    const row = nearestRowIn(rows, rawT);
+    if (!row) return;
+    const t = row.t;
+    if (state.measureMode) {
+      if (state.measureA == null || state.measureB != null) { state.measureA = t; state.measureB = null; }
+      else if (Math.abs(t - state.measureA) < 0.5) { state.measureB = null; }
+      else { state.measureB = t; }
+      clearTransientHover();
+      updateMeasurePanel();
+      redrawCharts(rows);
+      renderReadout();
+      return;
+    }
+    if (state.pinnedT != null && nearestRowTime(state.pinnedT) === t) state.pinnedT = null;
+    else state.pinnedT = t;
+    clearTransientHover();
+    redrawCharts(rows);
+    renderReadout();
+  }
+
+  function updateMeasurePanel() {
+    const box = $('measure-box');
+    if (state.measureA == null) { box.hidden = true; return; }
+    box.hidden = false;
+    const text = $('measure-text');
+    const a = RAW[nearestIndex(RAW, state.measureA)];
+    if (state.measureB == null) {
+      text.textContent = 'A · ' + fmtTipTime(a.t) + ' — ' + (state.measureMode ? 'click a chart to choose point B.' : 'choose Measure and click point B.');
+      return;
+    }
+    const b = RAW[nearestIndex(RAW, state.measureB)];
+    const first = a.t <= b.t ? a : b;
+    const second = a.t <= b.t ? b : a;
+    const parts = [];
+    parts.push('A ' + fmtTipTime(a.t) + ' → B ' + fmtTipTime(b.t));
+    parts.push(fmtHours((second.t - first.t) / 3600));
+    if (first.s != null && second.s != null) {
+      const ds = second.s - first.s;
+      const hrs = (second.t - first.t) / 3600;
+      let s = 'battery ' + first.s + '% → ' + second.s + '% (' + (ds > 0 ? '+' : ds < 0 ? '\u2212' : '') + Math.abs(ds) + '%';
+      if (hrs > 0.005) s += ', ' + (ds > 0 ? '+' : ds < 0 ? '\u2212' : '') + Math.abs(ds / hrs).toFixed(1) + '%/h';
+      s += ')';
+      parts.push(s);
+    }
+    const between = RAW.filter((r) => r.t >= first.t && r.t <= second.t && r.w != null).map((r) => r.w);
+    if (between.length) {
+      const aw = avg(between);
+      parts.push('avg ' + (aw >= 0 ? 'draw ' : 'charge ') + Math.abs(aw).toFixed(1) + ' W');
+    }
+    const tempBits = [];
+    if (first.c != null && second.c != null) tempBits.push('CPU ' + fmtTemp(first.c) + ' → ' + fmtTemp(second.c) + ' (' + fmtSigned(second.c - first.c) + '°C)');
+    if (first.n != null && second.n != null) tempBits.push('NVMe ' + fmtTemp(first.n) + ' → ' + fmtTemp(second.n) + ' (' + fmtSigned(second.n - first.n) + '°C)');
+    if (tempBits.length) parts.push(tempBits.join(' · '));
+    text.textContent = parts.join(' · ');
+  }
+
+  // ---------- readout / tooltip / summary / insight ----------
+  function readoutCell(id, value, unit) {
+    const el = $(id); if (!el) return;
+    if (value == null) { el.innerHTML = '<span class="r-num">—</span>'; return; }
+    el.innerHTML = '<span class="r-num">' + esc(value) + '</span>' + (unit ? '<span class="r-unit"> ' + esc(unit) + '</span>' : '');
+  }
+
+  function renderReadout() {
+    const rows = viewRows();
+    const last = N ? RAW[N - 1] : null;
+    let row = null, label = 'Latest';
+    if (state.hoverT != null) {
+      row = rows.length ? nearestRowIn(rows, state.hoverT) : null;
+      if (!row && N) row = RAW[nearestIndex(RAW, state.hoverT)];
+      label = 'Cursor';
+    } else if (state.pinnedT != null && N) {
+      row = RAW[nearestIndex(RAW, state.pinnedT)];
+      label = 'Pinned';
+    } else {
+      row = last;
+    }
+    $('pin-clear').hidden = state.pinnedT == null;
+    if (!row) {
+      $('readout-time').textContent = 'No data';
+      ['r-battery', 'r-power', 'r-voltage', 'r-cpu', 'r-gpu', 'r-nvme', 'r-wifi', 'r-pch', 'r-fan'].forEach((id) => readoutCell(id, null));
+      return;
+    }
+    const extra = stateText(row) + (row.a != null ? (row.a ? ' · AC' : ' · battery') : '');
+    $('readout-time').textContent = label + ' · ' + fmtTipTime(row.t) + ' · ' + extra;
+    readoutCell('r-battery', row.s == null ? null : String(Math.round(row.s)), '%');
+    readoutCell('r-power', row.w == null ? null : (row.w > 0 ? '+' : row.w < 0 ? '\u2212' : '') + Math.abs(row.w).toFixed(1), 'W');
+    readoutCell('r-voltage', row.v == null ? null : row.v.toFixed(2), 'V');
+    readoutCell('r-cpu', fmtTempNum(row.c), '°C');
+    readoutCell('r-gpu', fmtTempNum(row.g), '°C');
+    readoutCell('r-nvme', fmtTempNum(row.n), '°C');
+    readoutCell('r-wifi', fmtTempNum(row.f), '°C');
+    readoutCell('r-pch', fmtTempNum(row.p), '°C');
+    if (row.fan1 == null && row.fan2 == null) readoutCell('r-fan', null);
+    else readoutCell('r-fan', fmtRpmShort(row.fan1) + '/' + fmtRpmShort(row.fan2), 'rpm');
+  }
+
+  function tooltipRow(label, value, color) {
+    return '<div class="tt-row"><span>' + (color ? '<i class="tt-dot" style="background:' + color + '"></i>' : '') + esc(label) + '</span><b>' + esc(value) + '</b></div>';
+  }
+  function mainTooltipHtml(chartId, row) {
+    let html = '<div class="tt-time">' + esc(fmtTipTime(row.t)) + '</div>';
+    if (chartId === 'chart-battery') {
+      html += tooltipRow('Charge', row.s == null ? '—' : row.s + '%', cssVar('--accent'));
+      html += tooltipRow('Power', row.w == null ? '—' : (row.w > 0 ? '+' : row.w < 0 ? '\u2212' : '') + Math.abs(row.w).toFixed(1) + ' W');
+      html += tooltipRow('State', stateText(row) + (row.a ? ' · AC' : ' · battery'));
+      return html;
+    }
+    if (chartId === 'chart-temp') {
+      let any = false;
+      for (const s of activeTempSeries()) {
+        const v = s.get(row); if (v == null) continue;
+        any = true;
+        html += tooltipRow(s.label, fmtTemp(v), cssVar(s.colorVar));
+      }
+      if (!any) html += tooltipRow('Temperature', '—');
+      return html;
+    }
+    if (chartId === 'chart-power') return html + tooltipRow('Power', row.w == null ? '—' : (row.w > 0 ? '+' : row.w < 0 ? '\u2212' : '') + Math.abs(row.w).toFixed(1) + ' W', cssVar('--accent'));
+    if (chartId === 'chart-voltage') return html + tooltipRow('Pack voltage', row.v == null ? '—' : row.v.toFixed(2) + ' V', cssVar('--ink'));
+    if (chartId === 'chart-fan') {
+      html += tooltipRow('Fan 1', fmtRpmExact(row.fan1), cssVar('--muted'));
+      html += tooltipRow('Fan 2', fmtRpmExact(row.fan2), cssVar('--muted'));
+      return html;
+    }
+    return html;
+  }
+  function showTooltipHtml(html, cx, cy) {
+    tooltip.innerHTML = html;
+    tooltip.hidden = false;
+    const pad = 14;
+    const tw = tooltip.offsetWidth, th = tooltip.offsetHeight;
+    let left = cx + pad, top = cy + pad;
+    if (left + tw > window.innerWidth - 8) left = cx - tw - pad;
+    if (top + th > window.innerHeight - 8) top = cy - th - pad;
+    tooltip.style.left = Math.max(8, left) + 'px';
+    tooltip.style.top = Math.max(8, top) + 'px';
+  }
+  function hideTooltip() { tooltip.hidden = true; }
+  function updateTooltip(rows) {
+    if (state.hoverT == null || !state.hoverChart) { hideTooltip(); return; }
+    const list = rows || viewRows();
+    if (!list.length) { hideTooltip(); return; }
+    const row = nearestRowIn(list, state.hoverT);
+    if (!row) { hideTooltip(); return; }
+    showTooltipHtml(mainTooltipHtml(state.hoverChart, row), state.pointer.x, state.pointer.y);
+  }
+
+  function setKpi(id, value, unit, digits = 1) {
+    const el = $(id);
+    if (value == null || !Number.isFinite(value)) { el.innerHTML = '<span class="k-num">—</span>'; return; }
+    const s = digits === 0 ? Math.round(value).toString() : Number(value).toFixed(digits).replace(/\.0$/, '');
+    el.innerHTML = '<span class="k-num">' + esc(s) + '</span><span class="k-unit"> ' + esc(unit) + '</span>';
+  }
+  function renderSummary() {
+    const last = N ? RAW[N - 1] : null;
+    const socEl = $('soc-big'), pillEl = $('state-pill'), findEl = $('finding');
+    if (!last) {
+      socEl.textContent = '—'; pillEl.textContent = 'No data'; pillEl.className = 'pill';
+      findEl.textContent = 'No samples yet. The logger runs once a minute; check back shortly.';
+      ['k-cpu', 'k-gpu', 'k-nvme', 'k-wifi'].forEach((id) => setKpi(id, null, '°C'));
+      return;
+    }
+    const st = (last.st || '').toLowerCase();
+    const discharging = st.includes('discharg');
+    const charging = !discharging && st.includes('charg');
+    const low = discharging && last.s != null && last.s <= 20;
+    socEl.innerHTML = last.s == null ? '—' : esc(Math.round(last.s)) + '<span class="soc-unit">%</span>';
+    socEl.className = 'soc-big' + (low ? ' low' : '');
+    let pillText = 'Unknown', pillClass = 'pill';
+    if (charging) { pillText = 'Charging · on AC'; pillClass += ' ac'; }
+    else if (discharging) { pillText = low ? 'Low battery · discharging' : 'Discharging · on battery'; if (low) pillClass += ' danger'; }
+    else if (st === 'full') { pillText = last.a ? 'Full · on AC' : 'Full'; pillClass += last.a ? ' ac' : ''; }
+    else { pillText = cap(st || 'Unknown') + (last.a ? ' · on AC' : ' · on battery'); if (last.a) pillClass += ' ac'; }
+    pillEl.textContent = pillText;
+    pillEl.className = pillClass;
+
+    const cutoff = last.t - 600;
+    const recentW = RAW.filter((r) => r.t >= cutoff && r.w != null).map((r) => r.w);
+    const avgW = recentW.length ? avg(recentW) : last.w;
+    let finding = '';
+    if (discharging) {
+      finding = (avgW != null && avgW > 0.5 && last.e != null)
+        ? 'About ' + fmtHours(last.e / avgW) + ' left at the recent ' + avgW.toFixed(1) + ' W draw.'
+        : 'Running on battery.';
+      if (low) finding = 'Low battery — ' + finding.charAt(0).toLowerCase() + finding.slice(1);
+    } else if (charging) {
+      finding = (avgW != null && avgW < -0.5 && last.e != null && last.fu != null && last.fu > last.e)
+        ? 'Charging at ' + Math.abs(avgW).toFixed(1) + ' W — about ' + fmtHours((last.fu - last.e) / Math.abs(avgW)) + ' to full.'
+        : 'Charging on AC.';
+    } else if (last.a) {
+      finding = st === 'full' ? 'Full on AC — nothing draining.' : 'Plugged in — battery is not discharging.';
+    } else {
+      finding = 'Battery is not discharging right now.';
+    }
+    findEl.textContent = finding;
+    setKpi('k-cpu', last.c, '°C');
+    setKpi('k-gpu', last.g, '°C');
+    setKpi('k-nvme', last.n, '°C');
+    setKpi('k-wifi', last.f, '°C');
+  }
+
+  function renderInsight(rows) {
+    const el = $('insight');
+    if (!rows.length) {
+      el.textContent = 'No samples in this window. Widen the range or pan to a period with data.';
+      return;
+    }
+    const parts = [];
+    const withS = rows.filter((r) => r.s != null);
+    if (withS.length >= 2) {
+      const a = withS[0], b = withS[withS.length - 1];
+      const ds = Math.round(b.s - a.s);
+      const hrs = (b.t - a.t) / 3600;
+      let s;
+      if (ds === 0) s = 'Battery steady at ' + Math.round(b.s) + '%';
+      else {
+        s = 'Battery ' + (ds < 0 ? 'fell' : 'rose') + ' ' + Math.abs(ds) + '% (' + Math.round(a.s) + '% → ' + Math.round(b.s) + '%';
+        if (hrs >= 0.05) s += ', ' + (ds > 0 ? '+' : '\u2212') + Math.abs(ds / hrs).toFixed(1) + '%/h';
+        s += ')';
+      }
+      parts.push(s);
+    }
+    const ws = rows.filter((r) => r.w != null).map((r) => r.w);
+    if (ws.length) {
+      const aw = avg(ws);
+      parts.push(aw >= 0 ? 'avg draw ' + aw.toFixed(1) + ' W' : 'avg charge ' + Math.abs(aw).toFixed(1) + ' W');
+    }
+    const last = rows[rows.length - 1];
+    if (last && last.s != null && last.e != null) {
+      const st = (last.st || '').toLowerCase();
+      const discharging = st.includes('discharg');
+      const charging = !discharging && st.includes('charg');
+      const recent = rows.filter((r) => r.t >= last.t - 600 && r.w != null).map((r) => r.w);
+      const aw = recent.length ? avg(recent) : last.w;
+      if (discharging && aw != null && aw > 0.5) parts.push('projected empty in ~' + fmtHours(last.e / aw) + ' at that rate');
+      else if (charging && aw != null && aw < -0.5 && last.fu != null && last.fu > last.e) parts.push('projected full in ~' + fmtHours((last.fu - last.e) / Math.abs(aw)));
+    }
+    let hot = null;
+    for (const r of rows) {
+      for (const s of HOT_SERIES) {
+        const v = s.get(r);
+        if (v != null && (!hot || v > hot.v)) hot = { v, t: r.t, label: s.label };
+      }
+    }
+    if (hot) parts.push('hottest ' + hot.label + ' ' + fmtTemp(hot.v) + ' at ' + fmtClock(hot.t));
+    el.textContent = parts.join(' · ') + '.';
+  }
+
+  // ---------- battery health ----------
+  function renderHealth() {
+    const nowEl = $('h-now'), firstEl = $('h-first'), changeEl = $('h-change');
+    if (!HEALTH) {
+      nowEl.textContent = '—'; firstEl.textContent = '—'; changeEl.textContent = '—';
+      drawHealthChart();
+      return;
+    }
+    const first = HEALTH.points[0], last = HEALTH.points[HEALTH.points.length - 1];
+    const fmtWh = (v) => '<span>' + esc((Math.round(v * 100) / 100).toFixed(2)) + '</span><span class="h-unit"> Wh</span>';
+    nowEl.innerHTML = fmtWh(last.v);
+    firstEl.innerHTML = fmtWh(first.v) + ' <span class="h-note">' + esc(fmtDate(first.t)) + '</span>';
+    const diff = last.v - first.v;
+    const pct = first.v ? (diff / first.v) * 100 : 0;
+    changeEl.className = 'h-val' + (diff < -0.005 ? ' neg' : '');
+    changeEl.innerHTML = '<span>' + esc((diff > 0 ? '+' : diff < 0 ? '\u2212' : '') + Math.abs(diff).toFixed(2)) + '</span><span class="h-unit"> Wh</span>'
+      + ' <span class="h-note">' + esc((pct > 0 ? '+' : pct < 0 ? '\u2212' : '') + Math.abs(pct).toFixed(1) + '%') + '</span>';
+    drawHealthChart();
+  }
+
+  function setHealthCollapsed(collapsed) {
+    const body = $('health-body'), btn = $('health-toggle');
+    body.classList.toggle('collapsed', collapsed);
+    btn.setAttribute('aria-expanded', String(!collapsed));
+    btn.textContent = collapsed ? 'Show' : 'Hide';
+    if (!collapsed) requestAnimationFrame(() => drawHealthChart());
+  }
+
+  function renderDataTable(rows) {
+    const tbody = document.querySelector('#data-table tbody');
+    const note = $('table-note');
+    if (!rows.length) {
+      note.textContent = 'No samples in this window.';
+      tbody.innerHTML = '<tr><td colspan="10">No samples in this window.</td></tr>';
+      return;
+    }
+    const sample = rows.slice(-20).reverse();
+    note.textContent = 'Showing the latest ' + sample.length + ' of ' + rows.length + ' sample' + (rows.length === 1 ? '' : 's') + ' in this window. Export CSV for the full window.';
+    tbody.innerHTML = sample.map((r) => {
+      const power = r.w == null ? '—' : (r.w > 0 ? '+' : r.w < 0 ? '\u2212' : '') + Math.abs(r.w).toFixed(1) + ' W';
+      const fans = r.fan1 == null && r.fan2 == null ? '—' : (r.fan1 == null ? '—' : Math.round(r.fan1)) + ' / ' + (r.fan2 == null ? '—' : Math.round(r.fan2));
+      const cells = [
+        fmtTipTime(r.t), r.s == null ? '—' : r.s + '%', stateText(r) + (r.a ? ' · AC' : ' · battery'), power,
+        fmtTemp(r.c), fmtTemp(r.g), fmtTemp(r.n), fmtTemp(r.f), fmtTemp(r.p), fans,
+      ];
+      return '<tr>' + cells.map((c) => '<td>' + esc(c) + '</td>').join('') + '</tr>';
+    }).join('');
+  }
+
+  function drawHealthChart() {
+    const el = $('chart-health');
+    if (!el || !el.clientWidth) return;
+    let canvas = el.querySelector('canvas');
+    if (!canvas) { canvas = document.createElement('canvas'); el.appendChild(canvas); bindHealthEvents(canvas); }
+    const cssW = Math.max(260, Math.floor(el.clientWidth));
+    const height = 156;
+    const { ctx } = prepareCanvas(canvas, cssW, height);
+    if (!HEALTH || !HEALTH.points.length) {
+      drawEmptyText(ctx, cssW, height, 'Not enough full-capacity readings yet. The logger records this while running.');
+      state.geom.health = null;
+      return;
+    }
+    const plotW = cssW - PAD.l - PAD.r, plotH = height - PAD.t - PAD.b;
+    const pts = HEALTH.points;
+    const t0 = HEALTH.firstT, t1 = Math.max(HEALTH.lastT, t0 + 1);
+    const vals = pts.map((r) => r.v);
+    const [minV, maxV] = minMax(vals);
+    const nt = niceTicks(minV - 0.25, maxV + 0.25, 3);
+    const ticks = nt.ticks, lo = ticks[0], hi = ticks[ticks.length - 1];
+    const X = (t) => PAD.l + ((t - t0) / (t1 - t0)) * plotW;
+    const Y = (v) => PAD.t + (1 - (v - lo) / (hi - lo)) * plotH;
+
+    for (const v of ticks) {
+      const yy = Math.round(Y(v)) + 0.5;
+      ctx.strokeStyle = cssVar('--grid'); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(PAD.l, yy); ctx.lineTo(cssW - PAD.r, yy); ctx.stroke();
+      ctx.fillStyle = cssVar('--muted'); setChartFont(ctx, 13); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.fillText(tickLabelFor(v, nt.step, {}), PAD.l - 9, yy);
+    }
+    const tt = timeTicks(t0, t1, plotW);
+    let lastRight = -1e9;
+    ctx.fillStyle = cssVar('--muted'); setChartFont(ctx, 13); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+    for (const tk of tt.ticks) {
+      if (tk < t0 || tk > t1) continue;
+      const label = tt.step >= 86400 ? fmtDate(tk) : fmtClock(tk);
+      const tw = ctx.measureText(label).width;
+      const left = clamp(X(tk) - tw / 2, PAD.l, cssW - PAD.r - tw);
+      if (left < lastRight + 8) continue;
+      ctx.fillText(label, left, height - 7);
+      lastRight = left + tw;
+    }
+    // step line of reported full capacity (all transitions embedded separately from the rolling window)
+    ctx.save();
+    ctx.strokeStyle = cssVar('--accent'); ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(X(pts[0].t), Y(pts[0].v));
+    let prevV = pts[0].v;
+    for (let i = 1; i < pts.length; i++) {
+      const r = pts[i];
+      const x = X(r.t);
+      ctx.lineTo(x, Y(prevV));
+      ctx.lineTo(x, Y(r.v));
+      prevV = r.v;
+    }
+    ctx.lineTo(X(t1), Y(prevV));
+    ctx.stroke();
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(X(t1), Y(pts[pts.length - 1].v), 3.6, 0, Math.PI * 2);
+    ctx.fillStyle = cssVar('--accent'); ctx.fill();
+
+    if (state.healthHoverT != null) {
+      const ht = clamp(state.healthHoverT, t0, t1);
+      const hv = healthValueAt(ht);
+      const hx = X(ht), hy = Y(hv);
+      ctx.save(); ctx.strokeStyle = cssVar('--muted'); ctx.globalAlpha = 0.6; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(hx, PAD.t); ctx.lineTo(hx, height - PAD.b); ctx.stroke(); ctx.restore();
+      ctx.beginPath(); ctx.arc(hx, hy, 4, 0, Math.PI * 2);
+      ctx.fillStyle = cssVar('--surface'); ctx.fill(); ctx.strokeStyle = cssVar('--accent'); ctx.lineWidth = 2; ctx.stroke();
+    }
+    state.geom.health = { canvas, ctx, w: cssW, h: height, padL: PAD.l, padR: PAD.r, padT: PAD.t, padB: PAD.b, pw: plotW, ph: plotH, t0, t1, X, Y };
+  }
+
+  function bindHealthEvents(canvas) {
+    const timeAtPx = (x) => {
+      const g = state.geom.health; if (!g) return null;
+      const rect = canvas.getBoundingClientRect();
+      const px = clamp(x - rect.left, g.padL, g.w - g.padR);
+      return g.t0 + ((px - g.padL) / g.pw) * (g.t1 - g.t0);
+    };
+    canvas.addEventListener('pointermove', (ev) => {
+      if (ev.pointerType === 'touch') return;
+      const t = timeAtPx(ev.clientX); if (t == null) return;
+      const g = state.geom.health; if (!g) return;
+      const ht = clamp(t, g.t0, g.t1);
+      state.healthHoverT = ht;
+      drawHealthChart();
+      const hv = healthValueAt(ht);
+      const html = '<div class="tt-time">' + esc(fmtTipTime(ht)) + '</div>' + tooltipRow('Full capacity', hv.toFixed(2) + ' Wh', cssVar('--accent'));
+      showTooltipHtml(html, ev.clientX, ev.clientY);
+    });
+    canvas.addEventListener('pointerleave', () => {
+      state.healthHoverT = null;
+      drawHealthChart();
+      hideTooltip();
+    });
+  }
+
+  // ---------- view / UI updates ----------
+  function updateViewUI() {
+    document.querySelectorAll('.range-btn').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.range === state.preset)));
+    const f = $('from-input'), t = $('to-input');
+    f.value = localInputValue(state.view.t0);
+    t.value = localInputValue(state.view.t1);
+    const span = state.view.t1 - state.view.t0;
+    const d0 = fmtDate(state.view.t0), d1 = fmtDate(state.view.t1);
+    const rangeLabel = state.preset ? state.preset : 'Custom';
+    const windowLabel = d0 === d1
+      ? d0 + ', ' + fmtClock(state.view.t0) + ' – ' + fmtClock(state.view.t1)
+      : d0 + ', ' + fmtClock(state.view.t0) + ' – ' + d1 + ', ' + fmtClock(state.view.t1);
+    $('view-label').textContent = rangeLabel + (state.preset === 'all' ? ' history · ' + windowLabel : ' · ' + windowLabel);
+  }
+
+  function updateToolButtons() {
+    $('box-toggle').setAttribute('aria-pressed', String(state.boxMode));
+    $('measure-toggle').setAttribute('aria-pressed', String(state.measureMode));
+    $('more-toggle').setAttribute('aria-pressed', String(state.more));
+    $('panel-extra').hidden = !state.more;
+  }
+
+  function renderLegend(rows) {
+    const legend = $('temp-legend');
+    const avail = T_SERIES.filter((s) => rows.some((r) => s.get(r) != null));
+    if (!avail.length) { legend.innerHTML = ''; return; }
+    legend.innerHTML = avail.map((s) => {
+      const on = !!state.visible[s.key];
+      const sw = s.dash ? ' dashed' : '';
+      return '<button type="button" class="chip" data-key="' + esc(s.key) + '" aria-pressed="' + on + '" style="color:' + (on ? 'var(' + s.colorVar + ')' : 'inherit') + '">'
+        + '<span class="sw' + sw + '"></span>' + esc(s.label) + '</button>';
+    }).join('');
+    legend.querySelectorAll('.chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-key');
+        state.visible[key] = !state.visible[key];
+        clearTransientHover();
+        redrawCharts();
+        renderLegend(viewRows());
+        scheduleSave();
+      });
+    });
+  }
+
+  function applyView(v, preset) {
+    state.view = fitView(v.t0, v.t1);
+    state.preset = preset || null;
+    state.dragBox = null;
+    clearTransientHover();
+    updateViewUI();
+    const rows = viewRows();
+    redrawCharts(rows);
+    drawOverview();
+    renderInsight(rows);
+    renderReadout();
+    updateMeasurePanel();
+    renderLegend(rows);
+    renderDataTable(rows);
+    scheduleSave();
+  }
+
+  let customOutsideHandler = null;
+  function closeCustom() {
+    const pop = $('custom-popover'); if (!pop) return;
+    pop.hidden = true;
+    $('custom-toggle').setAttribute('aria-expanded', 'false');
+    if (customOutsideHandler) { document.removeEventListener('pointerdown', customOutsideHandler, true); customOutsideHandler = null; }
+  }
+  function openCustom() {
+    updateViewUI();
+    const pop = $('custom-popover');
+    pop.hidden = false;
+    $('custom-toggle').setAttribute('aria-expanded', 'true');
+    requestAnimationFrame(() => $('from-input').focus());
+    customOutsideHandler = (ev) => {
+      if (pop.hidden) return;
+      if (pop.contains(ev.target) || $('custom-toggle').contains(ev.target)) return;
+      closeCustom();
+    };
+    setTimeout(() => { if (!pop.hidden) document.addEventListener('pointerdown', customOutsideHandler, true); }, 0);
+  }
+
+  function resetView() { applyView(presetWindow(state.initialPreset), state.initialPreset); saveState(); }
+
+  function setPreset(key) {
+    if (!(key in RANGES)) return;
+    applyView(presetWindow(key), key);
+    saveState();
+  }
+
+  function exportCsv() {
+    const rows = viewRows();
+    const header = 'epoch,iso,soc,volts,watts,ac,state,energy_wh,full_wh,event,cpu_c,gpu_c,pch_c,wifi_c,nvme_1_c,nvme_2_c,nvme_3_c,fan1_rpm,fan2_rpm';
+    const cell = (v) => {
+      const s = v == null ? '' : String(v);
+      return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    const lines = [header];
+    for (const r of rows) {
+      lines.push([
+        r.t, isoLocal(r.t), r.s, r.v == null ? '' : r.v.toFixed(3), r.w == null ? '' : r.w.toFixed(2),
+        r.a ? '1' : '0', r.st, r.e == null ? '' : r.e.toFixed(3), r.fu == null ? '' : r.fu.toFixed(3),
+        r.ev, r.c == null ? '' : r.c.toFixed(1), r.g == null ? '' : r.g.toFixed(1), r.p == null ? '' : r.p.toFixed(1),
+        r.f == null ? '' : r.f.toFixed(1), r.n1 == null ? '' : r.n1.toFixed(1), r.n2 == null ? '' : r.n2.toFixed(1),
+        r.n3 == null ? '' : r.n3.toFixed(1), r.fan1 == null ? '' : Math.round(r.fan1), r.fan2 == null ? '' : Math.round(r.fan2),
+      ].map(cell).join(','));
+    }
+    const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const stamp = (t) => { const d = new Date(t * 1000); return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' + pad2(d.getHours()) + pad2(d.getMinutes()); };
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'battery-' + stamp(state.view.t0) + '-to-' + stamp(state.view.t1) + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
+  // ---------- keyboard ----------
+  function positionPointerForRow(t) {
+    const g = state.geom['chart-battery'];
+    if (!g) return;
+    const rect = g.canvas.getBoundingClientRect();
+    state.pointer = { x: rect.left + g.X(t), y: rect.top + g.padT + 72 };
+  }
+
+  function onKeyDown(ev) {
+    const target = ev.target;
+    if (ev.key === 'Escape' && !$('custom-popover').hidden) { closeCustom(); ev.preventDefault(); return; }
+    if (target && target.closest && target.closest('input,textarea,select,button,a')) return;
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    const key = ev.key;
+    if (key === 'ArrowLeft' || key === 'ArrowRight') {
+      const rows = viewRows(); if (!rows.length) return;
+      let baseT = state.hoverT != null ? state.hoverT : (state.pinnedT != null ? state.pinnedT : rows[rows.length - 1].t);
+      let idx = nearestIndex(rows, baseT);
+      idx = key === 'ArrowLeft' ? Math.max(0, idx - 1) : Math.min(rows.length - 1, idx + 1);
+      clearTransientHover();
+      state.hoverT = rows[idx].t;
+      state.hoverChart = 'chart-battery';
+      positionPointerForRow(state.hoverT);
+      redrawCharts(rows); renderReadout(); updateTooltip(rows);
+      ev.preventDefault();
+    } else if (key === '+' || key === '=' || key === '-' || key === '_') {
+      const span = state.view.t1 - state.view.t0;
+      const factor = (key === '-' || key === '_') ? 1.35 : 1 / 1.35;
+      const center = (state.view.t0 + state.view.t1) / 2;
+      const total = DOMAIN.t1 - DOMAIN.t0;
+      const ns = Math.max(Math.min(MIN_SPAN, total), Math.min(span * factor, total));
+      applyView(fitView(center - ns / 2, center + ns / 2), null);
+      ev.preventDefault();
+    } else if (key === 'Home' || key === 'End') {
+      const span = Math.min(state.view.t1 - state.view.t0, DOMAIN.t1 - DOMAIN.t0);
+      const t0 = key === 'Home' ? DOMAIN.t0 : DOMAIN.t1 - span;
+      applyView(fitView(t0, t0 + span), null);
+      ev.preventDefault();
+    } else if (key === 'Escape') {
+      if (!$('custom-popover').hidden) { closeCustom(); ev.preventDefault(); return; }
+      state.pinnedT = null; state.measureMode = false; state.measureA = null; state.measureB = null; state.boxMode = false;
+      clearTransientHover(); updateToolButtons(); updateMeasurePanel();
+      redrawCharts(); renderReadout();
+      ev.preventDefault();
+    }
+  }
+
+  // ---------- restore / init ----------
+  function restoreState() {
+    const saved = loadSaved();
+    state.initialPreset = initialPreset;
+    if (saved && typeof saved.preset === 'string' && (saved.preset in RANGES)) {
+      state.preset = saved.preset;
+      state.view = presetWindow(saved.preset);
+    } else if (saved && saved.view && Number.isFinite(saved.view.t0) && Number.isFinite(saved.view.t1) && saved.view.t1 > saved.view.t0) {
+      state.preset = null;
+      state.view = fitView(saved.view.t0, saved.view.t1);
+    } else {
+      state.preset = initialPreset;
+      state.view = presetWindow(initialPreset);
+    }
+    if (saved && saved.visible && typeof saved.visible === 'object') {
+      for (const s of T_SERIES) if (typeof saved.visible[s.key] === 'boolean') state.visible[s.key] = saved.visible[s.key];
+    }
+    state.more = !!(saved && saved.more);
+  }
+
+  function init() {
+    FONT_FAMILY = getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif';
+    state.theme = readTheme();
+    applyTheme(state.theme, false);
+    restoreState();
+    if (window.matchMedia && window.matchMedia('(max-width: 620px)').matches) setHealthCollapsed(true);
+    renderSummary();
+    updateToolButtons();
+    updateMeasurePanel();
+    updateViewUI();
+    const rows = viewRows();
+    redrawCharts(rows);
+    renderLegend(rows);
+    drawOverview();
+    renderInsight(rows);
+    renderReadout();
+    renderHealth();
+    renderDataTable(rows);
+
+    $('theme-toggle').addEventListener('click', () => applyTheme(nextTheme(state.theme)));
+    $('ranges').addEventListener('click', (ev) => {
+      const btn = ev.target.closest('.range-btn'); if (!btn) return;
+      setPreset(btn.dataset.range);
+    });
+    $('zoom-reset').addEventListener('click', resetView);
+    $('box-toggle').addEventListener('click', () => { state.boxMode = !state.boxMode; updateToolButtons(); });
+    $('custom-toggle').addEventListener('click', () => { if ($('custom-popover').hidden) openCustom(); else closeCustom(); });
+    $('custom-cancel').addEventListener('click', closeCustom);
+    $('health-toggle').addEventListener('click', () => {
+      setHealthCollapsed(!$('health-body').classList.contains('collapsed'));
+    });
+    $('measure-toggle').addEventListener('click', () => {
+      state.measureMode = !state.measureMode;
+      if (!state.measureMode) { state.measureA = null; state.measureB = null; }
+      updateToolButtons(); updateMeasurePanel(); redrawCharts();
+    });
+    $('measure-clear').addEventListener('click', () => {
+      state.measureA = null; state.measureB = null; state.measureMode = false;
+      updateToolButtons(); updateMeasurePanel(); redrawCharts();
+    });
+    $('more-toggle').addEventListener('click', () => {
+      state.more = !state.more;
+      updateToolButtons();
+      if (state.more) { redrawCharts(); } else { clearTransientHover(); }
+      scheduleSave();
+    });
+    $('pin-clear').addEventListener('click', () => {
+      state.pinnedT = null; renderReadout(); redrawCharts();
+    });
+    $('refresh').addEventListener('click', () => location.reload());
+    $('export-csv').addEventListener('click', exportCsv);
+    $('custom-range').addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      const a = $('from-input').value, b = $('to-input').value;
+      if (!a || !b) return;
+      const t0 = new Date(a).getTime() / 1000, t1 = new Date(b).getTime() / 1000;
+      if (!Number.isFinite(t0) || !Number.isFinite(t1) || t1 <= t0) return;
+      applyView(fitView(t0, t1), null);
+      closeCustom();
+      saveState();
+    });
+    document.addEventListener('keydown', onKeyDown);
+
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        clearTransientHover();
+        const rows = viewRows();
+        redrawCharts(rows); drawOverview(); renderReadout(); drawHealthChart();
+      }, 120);
+    });
+    if (window.matchMedia) {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      if (mq.addEventListener) mq.addEventListener('change', () => {
+        if (state.theme !== 'system') return;
+        const rows = viewRows();
+        redrawCharts(rows); drawOverview(); drawHealthChart();
+      });
+    }
+    window.addEventListener('beforeunload', saveState);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
