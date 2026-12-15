@@ -2,10 +2,13 @@ import datetime as dt
 import json
 import os
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from battery_thermal_log import schema
+from battery_thermal_log import logger, schema
 from battery_thermal_log.logger import log_once
 from battery_thermal_log.providers.base import BaseProvider, RawSample
 
@@ -123,6 +126,45 @@ class LoggerTests(unittest.TestCase):
             self.assertEqual(len(lines), 3)
             self.assertEqual(lines[1], "999,partial-without-newline")
             self.assertTrue(lines[2].startswith("1796"))
+
+    def test_concurrent_runs_write_only_one_sample(self):
+        with tempfile.TemporaryDirectory() as td:
+            barrier = threading.Barrier(2)
+
+            class SyncProvider(FakeProvider):
+                def read(self):
+                    barrier.wait(timeout=5)
+                    return self.sample
+
+            t0 = dt.datetime(2026, 12, 1, 12, 0, 0, tzinfo=dt.timezone.utc)
+            results = []
+            errors = []
+
+            def run():
+                try:
+                    results.append(log_once(SyncProvider(), td, now=t0))
+                except Exception as exc:  # pragma: no cover - diagnostic
+                    errors.append(exc)
+
+            orig_load_state = logger._load_state
+
+            def slow_load_state(path):
+                time.sleep(0.15)
+                return orig_load_state(path)
+
+            threads = [threading.Thread(target=run) for _ in range(2)]
+            with mock.patch.object(logger, "_load_state", side_effect=slow_load_state):
+                for th in threads:
+                    th.start()
+                for th in threads:
+                    th.join(timeout=10)
+            self.assertFalse(errors)
+            for th in threads:
+                self.assertFalse(th.is_alive())
+            lines = (Path(td) / "samples.csv").read_text().splitlines()
+            self.assertEqual(len(lines), 2)  # header + one data row
+            self.assertEqual(sum(1 for r in results if r["written"]), 1)
+            self.assertEqual(sum(1 for r in results if not r["written"]), 1)
 
     def test_corrupt_state_is_tolerated(self):
         with tempfile.TemporaryDirectory() as td:

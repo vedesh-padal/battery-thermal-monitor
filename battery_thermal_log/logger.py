@@ -7,10 +7,12 @@ fsynced on every row and state.json is replaced atomically.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 from . import paths, schema
@@ -55,6 +57,49 @@ def build_row(sample: RawSample, epoch, watts, event=""):
         v = sample.fans.get(key)
         cols.append("" if v is None else "%.0f" % round(float(v)))
     return cols
+
+
+@contextlib.contextmanager
+def _exclusive_lock(path, timeout=15.0):
+    """Serialize logger writers across processes using a sidecar lock file."""
+    lock_path = Path(path)
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR, 0o600)
+    locked = False
+    try:
+        if os.name == "nt":
+            import msvcrt
+            if os.fstat(fd).st_size == 0:
+                os.write(fd, b"\0")
+            deadline = time.monotonic() + timeout
+            while True:
+                try:
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                    locked = True
+                    break
+                except OSError:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("timed out waiting for logger lock %s" % lock_path)
+                    time.sleep(0.05)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            locked = True
+        yield
+    finally:
+        if locked:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+            except OSError:
+                pass
+        os.close(fd)
 
 
 def _load_state(path):
@@ -116,13 +161,10 @@ def log_once(provider, data_dir, config=None, now=None, csv_path=None, state_pat
     state_file = Path(state_path) if state_path else data_dir / "state.json"
     data_dir.mkdir(parents=True, exist_ok=True)
 
-    # Refuse to append to an unrecognized CSV; migrate the legacy header once.
+    # Refuse unknown CSV headers before touching the provider; re-check under
+    # the lock below so legacy migration stays serialized with appends.
     if csv_file.exists() and csv_file.stat().st_size > 0:
-        status = schema.inspect_header(str(csv_file))
-        if status == "legacy":
-            mig = schema.migrate_csv(str(csv_file), backup=True)
-            print("battery-log: migrated legacy CSV header to canonical names; backup: %s" % mig.get("backup"), file=sys.stderr)
-        elif status == "unknown":
+        if schema.inspect_header(str(csv_file)) == "unknown":
             raise schema.SchemaError("Unrecognized CSV header in %s; refusing to append." % csv_file)
 
     sample = provider.read()
@@ -131,76 +173,88 @@ def log_once(provider, data_dir, config=None, now=None, csv_path=None, state_pat
     if not sample.has_any_data():
         return {"written": False, "reason": "no readable battery or sensor data"}
 
-    now_dt = now or now_local()
-    if now_dt.tzinfo is None:
-        now_dt = now_dt.astimezone()
-    epoch = now_dt.timestamp()
-    state = _load_state(state_file)
-    first_run = not state
-    boot_id = provider.boot_id() or ""
-    prev_boot = state.get("boot_id") or ""
-    new_boot = bool(boot_id) and bool(prev_boot) and boot_id != prev_boot
-    event = ""
-    if boot_id:
-        if not prev_boot:
-            if first_run:
-                state["boot_index"] = max(1, int(state.get("boot_index", 0) or 0))
-            else:
-                state["boot_index"] = int(state.get("boot_index", 0) or 0) + 1
-            state["boot_id"] = boot_id
-        elif new_boot:
-            state["boot_index"] = int(state.get("boot_index", 0)) + 1
-            state["boot_id"] = boot_id
-            if not first_run:
-                try:
-                    clean = provider.prev_boot_clean()
-                except Exception:
-                    clean = None
-                event = "boot_clean" if clean is True else ("boot_unclean" if clean is False else "boot")
+    # Serialize the header/state/append/save sequence across concurrent runs
+    # (e.g. a systemd timer firing during setup verification).
+    with _exclusive_lock(str(csv_file) + ".lock"):
+        # Refuse to append to an unrecognized CSV; migrate the legacy header once.
+        if csv_file.exists() and csv_file.stat().st_size > 0:
+            status = schema.inspect_header(str(csv_file))
+            if status == "legacy":
+                mig = schema.migrate_csv(str(csv_file), backup=True)
+                print("battery-log: migrated legacy CSV header to canonical names; backup: %s" % mig.get("backup"), file=sys.stderr)
+            elif status == "unknown":
+                raise schema.SchemaError("Unrecognized CSV header in %s; refusing to append." % csv_file)
 
-    last_e = state.get("last_energy")
-    last_t = state.get("last_epoch")
-    if not new_boot and not force and last_t is not None:
-        try:
-            delta_t = epoch - float(last_t)
-        except (TypeError, ValueError):
-            delta_t = None
-        if delta_t is not None and 0 <= delta_t < 20:
-            return {"written": False, "reason": "already sampled less than 20 seconds ago"}
+        now_dt = now or now_local()
+        if now_dt.tzinfo is None:
+            now_dt = now_dt.astimezone()
+        epoch = now_dt.timestamp()
+        state = _load_state(state_file)
+        first_run = not state
+        boot_id = provider.boot_id() or ""
+        prev_boot = state.get("boot_id") or ""
+        new_boot = bool(boot_id) and bool(prev_boot) and boot_id != prev_boot
+        event = ""
+        if boot_id:
+            if not prev_boot:
+                if first_run:
+                    state["boot_index"] = max(1, int(state.get("boot_index", 0) or 0))
+                else:
+                    state["boot_index"] = int(state.get("boot_index", 0) or 0) + 1
+                state["boot_id"] = boot_id
+            elif new_boot:
+                state["boot_index"] = int(state.get("boot_index", 0)) + 1
+                state["boot_id"] = boot_id
+                if not first_run:
+                    try:
+                        clean = provider.prev_boot_clean()
+                    except Exception:
+                        clean = None
+                    event = "boot_clean" if clean is True else ("boot_unclean" if clean is False else "boot")
 
-    watts = None
-    if sample.energy_wh is not None and last_e is not None and last_t is not None and not new_boot:
-        try:
-            span = epoch - float(last_t)
-            if 20 <= span <= 180:
-                watts = (float(last_e) - float(sample.energy_wh)) / (span / 3600.0)
-                if abs(watts) > 300:
-                    watts = None
-        except (TypeError, ValueError):
-            watts = None
+        last_e = state.get("last_energy")
+        last_t = state.get("last_epoch")
+        if not new_boot and not force and last_t is not None:
+            try:
+                delta_t = epoch - float(last_t)
+            except (TypeError, ValueError):
+                delta_t = None
+            if delta_t is not None and abs(delta_t) < 20:
+                return {"written": False, "reason": "already sampled less than 20 seconds ago"}
 
-    # build_row formats ISO from the sample; attach the exact local timestamp.
-    sample.iso = now_dt.isoformat(timespec="seconds")
-    row = build_row(sample, epoch, watts, event)
-    _append_row(str(csv_file), row)
+        watts = None
+        if sample.energy_wh is not None and last_e is not None and last_t is not None and not new_boot:
+            try:
+                span = epoch - float(last_t)
+                if 20 <= span <= 180:
+                    watts = (float(last_e) - float(sample.energy_wh)) / (span / 3600.0)
+                    if abs(watts) > 300:
+                        watts = None
+            except (TypeError, ValueError):
+                watts = None
 
-    state.update({
-        "last_epoch": epoch,
-        "last_energy": sample.energy_wh,
-        "last_soc": sample.soc,
-    })
-    _save_state(str(state_file), state)
-    return {
-        "written": True,
-        "epoch": epoch,
-        "iso": sample.iso,
-        "watts": watts,
-        "event": event,
-        "csv": str(csv_file),
-        "state": str(state_file),
-        "row": row,
-        "sample": sample,
-    }
+        # build_row formats ISO from the sample; attach the exact local timestamp.
+        sample.iso = now_dt.isoformat(timespec="seconds")
+        row = build_row(sample, epoch, watts, event)
+        _append_row(str(csv_file), row)
+
+        state.update({
+            "last_epoch": epoch,
+            "last_energy": sample.energy_wh,
+            "last_soc": sample.soc,
+        })
+        _save_state(str(state_file), state)
+        return {
+            "written": True,
+            "epoch": epoch,
+            "iso": sample.iso,
+            "watts": watts,
+            "event": event,
+            "csv": str(csv_file),
+            "state": str(state_file),
+            "row": row,
+            "sample": sample,
+        }
 
 
 def main(argv=None):
