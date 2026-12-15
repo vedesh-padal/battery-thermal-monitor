@@ -22,6 +22,11 @@ classifiers = [
 ]
 dependencies = []
 
+[project.urls]
+Homepage = "https://github.com/vedesh-padal/battery-thermal-monitor"
+Repository = "https://github.com/vedesh-padal/battery-thermal-monitor"
+Issues = "https://github.com/vedesh-padal/battery-thermal-monitor/issues"
+
 [project.scripts]
 battery-log = "battery_thermal_log.logger:main"
 battery-graph = "battery_thermal_log.dashboard:main"
