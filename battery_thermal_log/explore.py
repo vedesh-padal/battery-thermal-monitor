@@ -17,6 +17,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -436,6 +437,52 @@ def temp_output_path(from_t, to_t, res_sec, explicit=None):
     return os.path.join(EXPLORE_DIR, f"{FILE_PREFIX}{a}_to_{b}-{spec}-{stamp}.html")
 
 
+def _run_desktop_opener(cmd):
+    """Run a desktop opener (xdg-open/gio/open) and return (ok, error)."""
+    try:
+        res = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=12, text=True)
+    except subprocess.TimeoutExpired:
+        # An opener that stays alive is usually waiting on an already-running browser.
+        return True, None
+    except Exception as exc:  # noqa: BLE001
+        return False, f"{Path(cmd[0]).name}: {exc}"
+    if res.returncode == 0:
+        # Some desktop openers (notably Flatpak browsers like Zen/Firefox) print
+        # harmless sandbox warnings to stderr while opening the file successfully.
+        # Exit status 0 is the success signal; stderr may contain unrelated noise.
+        return True, None
+    err = (res.stderr or "").strip()
+    last_line = err.splitlines()[-1] if err else f"exit status {res.returncode}"
+    return False, f"{Path(cmd[0]).name}: {last_line[:160]}"
+
+
+def _launch_direct_browser(cmd):
+    """Start a browser directly without blocking or killing it on timeout."""
+    try:
+        with tempfile.TemporaryFile() as errf:
+            proc = subprocess.Popen(
+                cmd,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=errf,
+                start_new_session=True,
+            )
+            try:
+                rc = proc.wait(timeout=0.8)
+            except subprocess.TimeoutExpired:
+                # Chrome/Chromium can stay attached as the main browser process.
+                # Still running after a short grace period means it launched.
+                return True, None
+            if rc == 0:
+                return True, None
+            errf.seek(0)
+            err = errf.read().decode("utf-8", "replace").strip()
+            last_line = err.splitlines()[-1] if err else f"exit status {rc}"
+            return False, f"{Path(cmd[0]).name}: {last_line[:160]}"
+    except Exception as exc:  # noqa: BLE001
+        return False, f"{Path(cmd[0]).name}: {exc}"
+
+
 def open_in_browser(path):
     """Open the file in the desktop browser without leaking child-process noise.
 
@@ -447,7 +494,7 @@ def open_in_browser(path):
     p = str(Path(path).resolve())
     errors = []
     if sys.platform == "darwin":
-        candidates = [["open", p]]
+        candidates = [(["open", p], False)]
     elif os.name == "nt":
         try:
             os.startfile(p)  # type: ignore[attr-defined]
@@ -458,30 +505,25 @@ def open_in_browser(path):
     else:
         uri = Path(p).as_uri()
         candidates = []
+        seen = set()
         for name, cmd in (("xdg-open", ["xdg-open", uri]), ("gio", ["gio", "open", uri])):
             exe = shutil.which(name)
             if exe:
-                candidates.append([exe] + cmd[1:])
+                candidates.append(([exe] + cmd[1:], False))
+                seen.add(os.path.realpath(exe))
         for name in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "firefox", "zen", "brave-browser", "microsoft-edge"):
             exe = shutil.which(name)
-            if exe and all(exe != c[0] for c in candidates):
+            if exe and os.path.realpath(exe) not in seen:
+                seen.add(os.path.realpath(exe))
                 # Chrome/Chromium-based flags: open a new window/tab and detach from this process
                 extra = ["--new-window"] if name.startswith(("google-chrome", "chromium", "brave", "microsoft-edge")) else []
-                candidates.append([exe] + extra + [uri])
-    for cmd in candidates:
-        try:
-            res = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=12, text=True)
-        except subprocess.TimeoutExpired:
-            # A browser process commonly stays alive; that means it launched.
+                candidates.append(([exe] + extra + [uri], True))
+    for cmd, direct in candidates:
+        ok, err = _launch_direct_browser(cmd) if direct else _run_desktop_opener(cmd)
+        if ok:
             return True
-        except Exception as exc:  # noqa: BLE001
-            errors.append(f"{Path(cmd[0]).name}: {exc}")
-            continue
-        err = (res.stderr or "").strip()
-        if res.returncode == 0 and not err:
-            return True
-        last_line = err.splitlines()[-1] if err else f"exit status {res.returncode}"
-        errors.append(f"{Path(cmd[0]).name}: {last_line[:160]}")
+        if err:
+            errors.append(err)
     print("Could not open a browser automatically.")
     for e in errors[:3]:
         print("  -", e)

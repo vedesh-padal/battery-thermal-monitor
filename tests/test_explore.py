@@ -1,10 +1,15 @@
+import contextlib
 import datetime as dt
+import io
 import os
 import shutil
+import subprocess
 import tempfile
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 from battery_thermal_log import dashboard, explore as ex
 
@@ -69,6 +74,98 @@ class PhraseTests(unittest.TestCase):
         self.assertEqual((d.month, d.day, d.hour, d.minute), (12, 1, 22, 0))
         with self.assertRaises(ex.PhraseError):
             ex.parse_explicit_dt("not a date", REF)
+
+
+class OpenInBrowserTests(unittest.TestCase):
+    def test_opener_exit_zero_with_stderr_warning_is_success(self):
+        calls = []
+        stdout = io.StringIO()
+
+        def fake_run(cmd, **kwargs):
+            calls.append(cmd)
+            return SimpleNamespace(returncode=0, stderr='F: Not sharing "/usr/lib" with sandbox\n[2] Sandbox: EPERM\n')
+
+        def fake_which(name):
+            return {"xdg-open": "/usr/bin/xdg-open", "gio": "/usr/bin/gio", "google-chrome": "/usr/bin/google-chrome"}.get(name)
+
+        with tempfile.TemporaryDirectory() as td, \
+                mock.patch.object(ex.sys, "platform", "linux"), \
+                mock.patch.object(ex.shutil, "which", side_effect=fake_which), \
+                mock.patch.object(ex.subprocess, "run", side_effect=fake_run), \
+                mock.patch.object(ex.subprocess, "Popen") as popen, \
+                contextlib.redirect_stdout(stdout):
+            ok = ex.open_in_browser(Path(td) / "test.html")
+        self.assertTrue(ok)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(Path(calls[0][0]).name, "xdg-open")
+        popen.assert_not_called()
+        self.assertEqual(stdout.getvalue(), "")
+
+    def test_falls_back_to_gio_only_when_opener_fails(self):
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append(cmd)
+            if Path(cmd[0]).name == "xdg-open":
+                return SimpleNamespace(returncode=1, stderr="No application is registered\n")
+            return SimpleNamespace(returncode=0, stderr="harmless warning\n")
+
+        def fake_which(name):
+            return {"xdg-open": "/usr/bin/xdg-open", "gio": "/usr/bin/gio", "google-chrome": "/usr/bin/google-chrome"}.get(name)
+
+        with tempfile.TemporaryDirectory() as td, \
+                mock.patch.object(ex.sys, "platform", "linux"), \
+                mock.patch.object(ex.shutil, "which", side_effect=fake_which), \
+                mock.patch.object(ex.subprocess, "run", side_effect=fake_run), \
+                mock.patch.object(ex.subprocess, "Popen") as popen:
+            ok = ex.open_in_browser(Path(td) / "test.html")
+        self.assertTrue(ok)
+        self.assertEqual([Path(c[0]).name for c in calls], ["xdg-open", "gio"])
+        popen.assert_not_called()
+
+    def test_direct_browser_fallback_detaches_and_does_not_kill(self):
+        fake_proc = mock.Mock()
+        fake_proc.wait.side_effect = subprocess.TimeoutExpired(["browser"], 0.8)
+        fake_proc.kill = mock.Mock()
+
+        def fake_which(name):
+            return "/usr/bin/google-chrome" if name == "google-chrome" else None
+
+        with tempfile.TemporaryDirectory() as td, \
+                mock.patch.object(ex.sys, "platform", "linux"), \
+                mock.patch.object(ex.shutil, "which", side_effect=fake_which), \
+                mock.patch.object(ex.subprocess, "Popen", return_value=fake_proc) as popen:
+            t0 = time.time()
+            ok = ex.open_in_browser(Path(td) / "test.html")
+            elapsed = time.time() - t0
+        self.assertTrue(ok)
+        popen.assert_called_once()
+        args, kwargs = popen.call_args
+        self.assertIn("--new-window", args[0])
+        self.assertTrue(kwargs.get("start_new_session"))
+        fake_proc.wait.assert_called_once()
+        fake_proc.kill.assert_not_called()
+        self.assertLess(elapsed, 0.7)
+
+    def test_all_failures_print_friendly_message(self):
+        def fake_run(cmd, **kwargs):
+            return SimpleNamespace(returncode=1, stderr="opener error line\n")
+
+        def fake_which(name):
+            return "/usr/bin/xdg-open" if name == "xdg-open" else None
+
+        stdout = io.StringIO()
+        with tempfile.TemporaryDirectory() as td, \
+                mock.patch.object(ex.sys, "platform", "linux"), \
+                mock.patch.object(ex.shutil, "which", side_effect=fake_which), \
+                mock.patch.object(ex.subprocess, "run", side_effect=fake_run), \
+                contextlib.redirect_stdout(stdout):
+            ok = ex.open_in_browser(Path(td) / "test.html")
+        self.assertFalse(ok)
+        text = stdout.getvalue()
+        self.assertIn("Could not open a browser automatically.", text)
+        self.assertIn("xdg-open: opener error line", text)
+        self.assertIn("Open this file manually:", text)
 
 
 class ExploreFunctionsTests(unittest.TestCase):
