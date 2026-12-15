@@ -258,7 +258,9 @@ def parse_range_phrase(text, ref_now):
     if L["has_year"] and L["year"]:
         yL = L["year"]
     elif R["has_year"] and R["year"]:
-        yL = R["year"]
+        # The end carries the explicit year (e.g. "Dec 30 to Jan 2 2027");
+        # if the start is later in the calendar year, it belongs to the year before.
+        yL = R["year"] - (1 if (L["month"], L["day"]) > (R["month"], R["day"]) else 0)
     else:
         yL = ref_now.year
     if R["has_year"] and R["year"]:
@@ -267,8 +269,6 @@ def parse_range_phrase(text, ref_now):
         yR = L["year"]
     else:
         yR = yL
-    if yL == yR and not R["has_year"] and not L["has_year"] and (R["month"], R["day"]) < (L["month"], L["day"]):
-        pass
     start = make_dt(L, yL, False)
     end = make_dt(R, yR, True)
     # Only roll into the next year when the end month is earlier than the start
