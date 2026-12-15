@@ -1,4 +1,5 @@
 import contextlib
+import csv
 import datetime as dt
 import io
 import os
@@ -15,10 +16,19 @@ from battery_thermal_log import dashboard, explore as ex
 
 SAMPLE = Path(__file__).resolve().parent.parent / "examples" / "sample.csv"
 REF = dt.datetime(2026, 12, 15, 23, 50).astimezone()
+with open(SAMPLE, newline="", encoding="utf-8") as _sample_file:
+    _sample_rows = list(csv.DictReader(_sample_file))
+SAMPLE_START_EPOCH = int(_sample_rows[0]["epoch"])
+SAMPLE_END_EPOCH = int(_sample_rows[-1]["epoch"])
+del _sample_rows
 
 
 def iso(epoch):
     return dt.datetime.fromtimestamp(epoch).astimezone().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def local_stamp(epoch):
+    return dt.datetime.fromtimestamp(epoch).astimezone().strftime("%Y-%m-%d %H:%M")
 
 
 class PhraseTests(unittest.TestCase):
@@ -215,11 +225,11 @@ class ExploreFunctionsTests(unittest.TestCase):
             m = re.search(r'id="battery-data-b64">(.*?)</script>', html, re.S)
             data_rows = json.loads(gzip.decompress(base64.b64decode(m.group(1))))
             self.assertEqual(len(data_rows), 1440)
-            # coarse resolution non-interactive
+            # coarse resolution non-interactive (use local times of the sample bounds)
             out5 = Path(td) / "out5.html"
             rc = ex.main(["--csv", str(data / "samples.csv"), "--cache-dir", str(cache),
-                          "--from", "2026-12-01 00:00", "--to", "2026-12-01 23:59", "--resolution", "5m",
-                          "--output", str(out5), "--no-prune"])
+                          "--from", local_stamp(SAMPLE_START_EPOCH), "--to", local_stamp(SAMPLE_END_EPOCH),
+                          "--resolution", "5m", "--output", str(out5), "--no-prune"])
             self.assertEqual(rc, 0)
             html5 = out5.read_text()
             m = re.search(r'id="battery-data-b64">(.*?)</script>', html5, re.S)
@@ -273,8 +283,14 @@ class ExploreFunctionsTests(unittest.TestCase):
             shutil.copy2(SAMPLE, data / "samples.csv")
             cache = Path(td) / "cache"
             out = Path(td) / "reversed.html"
+            # Date-only reversed inputs: after swap, the full-day bounds must
+            # cover the entire 24h sample regardless of the runner timezone.
+            min_date = dt.datetime.fromtimestamp(SAMPLE_START_EPOCH).astimezone()
+            max_date = dt.datetime.fromtimestamp(SAMPLE_END_EPOCH).astimezone()
+            reversed_from = (max_date + dt.timedelta(days=1)).strftime("%Y-%m-%d")
+            reversed_to = min_date.strftime("%Y-%m-%d")
             rc = ex.main(["--csv", str(data / "samples.csv"), "--cache-dir", str(cache),
-                          "--from", "2026-12-02", "--to", "2026-12-01", "--resolution", "1m",
+                          "--from", reversed_from, "--to", reversed_to, "--resolution", "1m",
                           "--output", str(out), "--no-prune"])
             self.assertEqual(rc, 0)
             self.assertTrue(out.exists())
