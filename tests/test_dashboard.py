@@ -128,6 +128,11 @@ class DashboardTests(unittest.TestCase):
         self.assertIn("notCharging", template)
         self.assertNotIn("if (st.includes('charg')) return 'Charging';", template)
 
+    def test_template_scales_gap_threshold_for_coarse_resolution(self):
+        template = dashboard.load_template()
+        self.assertIn("META.resolutionSec", template)
+        self.assertNotIn("const GAP = 300;", template)
+
     def test_cli_generates_dashboard_and_handles_empty_csv(self):
         with tempfile.TemporaryDirectory() as td:
             data = Path(td) / "data"

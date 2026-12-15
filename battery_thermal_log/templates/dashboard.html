@@ -475,7 +475,8 @@ h2{font-size:15px;line-height:1.25;margin:0;font-weight:650;letter-spacing:-.01e
   const DOMAIN = N ? { t0: RAW[0].t, t1: RAW[N - 1].t } : { t0: Math.floor(Date.now() / 1000) - 3600, t1: Math.floor(Date.now() / 1000) };
   const RANGES = { '30m': 1800, '1h': 3600, '3h': 10800, '6h': 21600, '12h': 43200, '24h': 86400, all: 'all' };
   const MIN_SPAN = 60;
-  const GAP = 300;
+  const RES_SEC = Math.max(60, Number(META && META.resolutionSec) || 60);
+  const GAP = Math.max(300, RES_SEC * 2.5);
   const STORAGE_KEY = 'battery-thermal-dashboard-v3';
   const THEME_KEY = 'battery-thermal-theme';
   const PAD = { l: 46, r: 14, t: 14, b: 28 };
