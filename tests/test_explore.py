@@ -245,6 +245,32 @@ class ExploreFunctionsTests(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertIn("No samples", err.getvalue())
 
+    def test_reversed_explicit_dates_preserve_full_day_semantics(self):
+        ref = dt.datetime(2026, 12, 16, 1, 0).astimezone()
+        start_dt = ex.parse_explicit_dt("2026-12-05", ref, False)
+        end_dt = ex.parse_explicit_dt("2026-12-01", ref, True)
+        start_after, end_after = ex.swap_explicit_datetimes(start_dt, end_dt, "2026-12-05", "2026-12-01")
+        self.assertEqual((start_after.month, start_after.day, start_after.hour, start_after.minute, start_after.second),
+                         (12, 1, 0, 0, 0))
+        self.assertEqual((end_after.month, end_after.day, end_after.hour, end_after.minute, end_after.second),
+                         (12, 5, 23, 59, 59))
+        with tempfile.TemporaryDirectory() as td:
+            data = Path(td) / "data"
+            data.mkdir()
+            shutil.copy2(SAMPLE, data / "samples.csv")
+            cache = Path(td) / "cache"
+            out = Path(td) / "reversed.html"
+            rc = ex.main(["--csv", str(data / "samples.csv"), "--cache-dir", str(cache),
+                          "--from", "2026-12-02", "--to", "2026-12-01", "--resolution", "1m",
+                          "--output", str(out), "--no-prune"])
+            self.assertEqual(rc, 0)
+            self.assertTrue(out.exists())
+            html = out.read_text()
+            import base64, gzip, json, re
+            m = re.search(r'id="battery-data-b64">(.*?)</script>', html, re.S)
+            rows = json.loads(gzip.decompress(base64.b64decode(m.group(1))))
+            self.assertEqual(len(rows), 1440)
+
     def test_interactive_bad_inputs_do_not_crash(self):
         with tempfile.TemporaryDirectory() as td:
             data = Path(td) / "data"

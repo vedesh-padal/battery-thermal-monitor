@@ -395,6 +395,29 @@ def parse_explicit_dt(text, ref_now, end_of_day=False):
     raise PhraseError(DATE_HELP)
 
 
+def _explicit_has_time(text):
+    raw = (text or "").strip()
+    if not raw:
+        return False
+    try:
+        info = parse_side_info(raw)
+    except PhraseError:
+        info = None
+    if info and info.get("kind") == "date":
+        return bool(info.get("had_time"))
+    # ISO datetime strings accepted by parse_local_datetime include a time.
+    return bool(re.match(r"^\d{4}-\d{2}-\d{2}[T ]", raw))
+
+
+def swap_explicit_datetimes(start_dt, end_dt, start_text, end_text):
+    """Swap reversed explicit endpoints while preserving date-only full-day bounds."""
+    start_has_time = _explicit_has_time(start_text)
+    end_has_time = _explicit_has_time(end_text)
+    new_start = end_dt if end_has_time else end_dt.replace(hour=0, minute=0, second=0, microsecond=0)
+    new_end = start_dt if start_has_time else start_dt.replace(hour=23, minute=59, second=59, microsecond=0)
+    return new_start, new_end
+
+
 def describe_epoch(t):
     return graph.date_range_text(t, t).split(" – ")[0] if t is not None else "—"
 
@@ -609,7 +632,7 @@ def interactive(args):
                     print("  Couldn't parse end:", exc)
             if end_dt < start_dt:
                 print("End was before start — swapping them.")
-                start_dt, end_dt = end_dt, start_dt
+                start_dt, end_dt = swap_explicit_datetimes(start_dt, end_dt, start_s, end_s)
             parsed = {"from": start_dt.timestamp(), "to": end_dt.timestamp(), "swapped": False}
         elif low == "5":
             while True:
@@ -740,24 +763,20 @@ def noninteractive(args, summary):
         from_t, to_t = parsed["from"], parsed["to"]
     else:
         try:
-            if args.from_:
-                from_t = parse_explicit_dt(args.from_, ref_now, False).timestamp()
-            else:
-                from_t = summary["first_t"] if summary["rows"] else None
-            if args.to:
-                to_t = parse_explicit_dt(args.to, ref_now, True).timestamp()
-            else:
-                to_t = summary["last_t"] if summary["rows"] else None
+            from_dt = parse_explicit_dt(args.from_, ref_now, False) if args.from_ else None
+            to_dt = parse_explicit_dt(args.to, ref_now, True) if args.to else None
         except PhraseError as exc:
             print("Invalid date/time:", exc, file=sys.stderr)
             print(DATE_HELP, file=sys.stderr)
             return 2
+        if from_dt is not None and to_dt is not None and to_dt < from_dt:
+            print("End was before start — swapping them.", file=sys.stderr)
+            from_dt, to_dt = swap_explicit_datetimes(from_dt, to_dt, args.from_, args.to)
+        from_t = from_dt.timestamp() if from_dt is not None else (summary["first_t"] if summary["rows"] else None)
+        to_t = to_dt.timestamp() if to_dt is not None else (summary["last_t"] if summary["rows"] else None)
         if from_t is None or to_t is None:
             print("No samples in the CSV yet.", file=sys.stderr)
             return 1
-        if to_t < from_t:
-            print("End was before start — swapping them.", file=sys.stderr)
-            from_t, to_t = to_t, from_t
     if summary["rows"] == 0:
         print("No samples in the CSV yet.", file=sys.stderr)
         return 1
