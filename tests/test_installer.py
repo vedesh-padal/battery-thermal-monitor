@@ -231,6 +231,41 @@ class SetupApplyTests(unittest.TestCase):
             self.assertTrue(custom.exists())
             self.assertEqual(custom.read_text(), "#!/bin/sh\necho mine\n")
 
+    def test_rerun_setup_preserves_config_values(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            dirs = self.make_env(td)
+            cfg_path = Path(dirs["config"])
+            cfg_path.parent.mkdir(parents=True)
+            custom_data = root / "custom-data"
+            custom_cache = root / "custom-cache"
+            cfg_path.write_text(json.dumps({
+                "data_dir": str(custom_data),
+                "cache_dir": str(custom_cache),
+                "dashboard_days": 14,
+                "include_gpu": False,
+                "include_fans": False,
+                "query_nvidia_smi": False,
+            }))
+            opts_kwargs = dict(dirs)
+            opts_kwargs["data_dir"] = None  # simulate rerun without --data-dir
+            opts_kwargs["cache_dir"] = None
+            opts = make_opts(dry_run=True, scheduler="none", **opts_kwargs)
+            with mock.patch.object(installer, "create_provider", return_value=FakeProvider()):
+                plan = installer.build_setup_plan(opts, platform="linux", which=lambda n: None, run=lambda *a, **k: None)
+            self.assertEqual(plan["dirs"]["data_dir"], custom_data)
+            self.assertEqual(plan["dirs"]["cache_dir"], custom_cache)
+            self.assertFalse(plan["options"]["include_gpu"])
+            self.assertFalse(plan["options"]["include_fans"])
+            write_cfg = [s for s in plan["steps"] if s["kind"] == "write_config"][0]
+            new_cfg = json.loads(write_cfg["content"])
+            self.assertEqual(new_cfg["data_dir"], str(custom_data))
+            self.assertEqual(new_cfg["cache_dir"], str(custom_cache))
+            self.assertEqual(new_cfg["dashboard_days"], 14)
+            self.assertFalse(new_cfg["include_gpu"])
+            self.assertFalse(new_cfg["include_fans"])
+            self.assertFalse(new_cfg["query_nvidia_smi"])
+
     def test_unknown_csv_header_blocks_apply(self):
         with tempfile.TemporaryDirectory() as td:
             dirs = self.make_env(td)

@@ -433,6 +433,23 @@ def scheduler_preview(scheduler, bin_dir, platform=None, which=None, run=None):
 
 
 # ---------- setup plan ----------
+def _configured_data_dir(config_file):
+    """Return an explicitly configured data_dir from an existing config file."""
+    path = Path(config_file)
+    if not path.is_file():
+        return None
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    if not isinstance(raw, dict):
+        return None
+    value = raw.get("data_dir")
+    if value:
+        return Path(os.path.expanduser(str(value)))
+    return None
+
+
 def resolve_setup_dirs(opts, cfg, platform=None):
     platform = platform or paths.platform_name()
     install_dir = Path(os.path.expanduser(str(_opt(opts, "install_dir") or paths.default_install_root())))
@@ -446,15 +463,19 @@ def resolve_setup_dirs(opts, cfg, platform=None):
     elif os.environ.get("BTL_DATA_DIR"):
         data_dir = paths.default_data_dir()
     else:
-        clean_default = paths.default_data_dir()
-        legacy = legacy_data_dir_with_csv()
-        if (clean_default / "samples.csv").exists():
-            data_dir = clean_default
-        elif legacy is not None:
-            data_dir = legacy
-            reused_legacy = True
+        configured_data = _configured_data_dir(config_file)
+        if configured_data is not None:
+            data_dir = configured_data
         else:
-            data_dir = clean_default
+            clean_default = paths.default_data_dir()
+            legacy = legacy_data_dir_with_csv()
+            if (clean_default / "samples.csv").exists():
+                data_dir = clean_default
+            elif legacy is not None:
+                data_dir = legacy
+                reused_legacy = True
+            else:
+                data_dir = clean_default
     explicit_cache = _opt(opts, "cache_dir")
     cache_dir = Path(os.path.expanduser(str(explicit_cache or cfg.get("cache_dir") or paths.default_cache_dir())))
     return {
@@ -498,10 +519,10 @@ def build_setup_plan(opts, platform=None, which=None, run=None, source_package=N
     existing = _existing_install(dirs, platform)
     existing["scheduler_units"] = {}
 
-    # provider options
+    # provider options: --no-* can disable features, otherwise preserve config
     provider_name = _opt(opts, "provider", "auto") or "auto"
-    include_gpu = not bool(_opt(opts, "no_gpu", False))
-    include_fans = not bool(_opt(opts, "no_fans", False))
+    include_gpu = False if _opt(opts, "no_gpu", False) else bool(cfg.get("include_gpu", True))
+    include_fans = False if _opt(opts, "no_fans", False) else bool(cfg.get("include_fans", True))
     dashboard_days = _opt(opts, "days", None)
     if dashboard_days is None:
         try:
