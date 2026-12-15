@@ -30,23 +30,11 @@ It samples your laptop once a minute into a plain CSV, keeps a rolling 60-day da
 
 Screenshots use the bundled synthetic day of data (`examples/sample.csv`).
 
-<p align="center">
-  <img src="docs/dashboard-light.jpg" alt="Battery &amp; Thermal Log dashboard in light mode" width="860">
-  <br>
-  <sub>Light mode — desktop overview</sub>
-</p>
+| Desktop · light | Desktop · dark (full page) | Phone |
+| :---: | :---: | :---: |
+| [<img src="docs/dashboard-light.jpg" alt="Light mode dashboard" width="390">](docs/dashboard-light.jpg) | [<img src="docs/dashboard-dark.jpg" alt="Full-page dark mode dashboard" width="300">](docs/dashboard-dark.jpg) | [<img src="docs/dashboard-mobile.jpg" alt="Phone layout" width="110">](docs/dashboard-mobile.jpg) |
 
-<p align="center">
-  <img src="docs/dashboard-dark.jpg" alt="Full-page dark mode dashboard showing battery charge, temperature, overview, battery health and data panels" width="860">
-  <br>
-  <sub>Dark mode — full page, including the panels below the fold</sub>
-</p>
-
-<p align="center">
-  <img src="docs/dashboard-mobile.jpg" alt="Battery &amp; Thermal Log dashboard on a phone" width="250">
-  <br>
-  <sub>Phone layout</sub>
-</p>
+Click any screenshot to open the full-resolution image. Dark mode shows the full page, including the panels below the fold.
 
 ## Features
 
