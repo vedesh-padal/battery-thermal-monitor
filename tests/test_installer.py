@@ -243,6 +243,10 @@ class SetupApplyTests(unittest.TestCase):
             with self.assertRaises(installer.InstallerError):
                 installer.apply_setup_plan(plan)
             self.assertEqual((dirs["data_dir"] / "samples.csv").read_text(), "bad,header\n1,2\n")
+            # No earlier plan steps may run when the plan has a blocking error.
+            self.assertFalse(dirs["install_dir"].exists())
+            self.assertFalse(dirs["config"].exists())
+            self.assertFalse(dirs["bin_dir"].exists())
 
 
 if __name__ == "__main__":

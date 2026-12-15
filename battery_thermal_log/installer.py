@@ -752,6 +752,12 @@ def _run_step_command(step, run, out):
 
 def apply_setup_plan(plan, run=None, out=sys.stdout):
     run = run or subprocess.run
+    # Preflight blocking errors before touching the system. Otherwise a plan
+    # with an error after early steps (e.g. an unknown CSV header) would stop
+    # timers and write wrappers/config before finally failing.
+    error_steps = [s for s in plan["steps"] if s["kind"] == "error"]
+    if error_steps:
+        raise InstallerError(error_steps[0].get("detail") or "Plan contains an error")
     dirs = plan["dirs"]
     backup_root = Path(dirs["install_dir"]) / "backups" / dt.datetime.now().strftime("%Y%m%d-%H%M%S")
     counter = [0]
