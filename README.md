@@ -4,12 +4,48 @@ Local-first battery, temperature, fan and battery-health logging with a fast, in
 
 It samples your laptop once a minute into a plain CSV, keeps a rolling 60-day dashboard snapshot (`battery.html`) that works with zero network access, and gives you a terminal explorer (`battery-explore`) for any older date range.
 
-![Battery & Thermal Log dashboard (light)](docs/dashboard-light.jpg)
+## Contents
+
+- [Screenshots](#screenshots)
+- [Features](#features)
+- [Platform support](#platform-support)
+- [Quick start](#quick-start)
+  - [Linux and macOS](#linux-and-macos)
+  - [Windows (PowerShell)](#windows-powershell)
+  - [What setup shows and changes](#what-setup-shows-and-changes)
+- [Using the dashboard](#using-the-dashboard)
+- [Historical explorer: `battery-explore`](#historical-explorer-battery-explore)
+- [Other commands](#other-commands)
+- [How it works](#how-it-works)
+  - [CSV schema (19 columns)](#csv-schema-19-columns)
+  - [Config file](#config-file)
+- [Privacy](#privacy)
+- [Optional: T3 Code reporting](#optional-t3-code-reporting)
+- [Troubleshooting](#troubleshooting)
+- [Development and tests](#development-and-tests)
+- [Roadmap and contributing](#roadmap-and-contributing)
+- [License](#license)
+
+## Screenshots
+
+Screenshots use the bundled synthetic day of data (`examples/sample.csv`).
 
 <p align="center">
-  <img src="docs/dashboard-dark.jpg" alt="Dark mode dashboard" width="68%">
-  &nbsp;
-  <img src="docs/dashboard-mobile.jpg" alt="Mobile dashboard" width="22%">
+  <img src="docs/dashboard-light.jpg" alt="Battery &amp; Thermal Log dashboard in light mode" width="860">
+  <br>
+  <sub>Light mode — desktop overview</sub>
+</p>
+
+<p align="center">
+  <img src="docs/dashboard-dark.jpg" alt="Full-page dark mode dashboard showing battery charge, temperature, overview, battery health and data panels" width="860">
+  <br>
+  <sub>Dark mode — full page, including the panels below the fold</sub>
+</p>
+
+<p align="center">
+  <img src="docs/dashboard-mobile.jpg" alt="Battery &amp; Thermal Log dashboard on a phone" width="250">
+  <br>
+  <sub>Phone layout</sub>
 </p>
 
 ## Features
@@ -42,19 +78,44 @@ Requirements: Python **3.10+**, a modern browser for the dashboard (anything wit
 
 ## Quick start
 
+Linux is the tested path. macOS and Windows use the same installer flow and are currently **experimental** (parser/plan tested, not yet tested on physical hardware — see [Platform support](#platform-support)).
+
+### Linux and macOS
+
 ```bash
-# clone or download this repository, then from the repository folder:
+# from the repository folder
 ./bin/battery-thermal-log setup --dry-run    # scan sensors, existing install, data; print the exact plan
 ./bin/battery-thermal-log setup              # review the plan, confirm y, install app + wrappers + scheduler
 ```
 
-After setup, these commands are on your `PATH` (installed into `~/.local/bin`, or your chosen `--bin-dir`):
+`python3 bin/battery-thermal-log ...` works too if the repo-local launchers are not executable. On Linux, setup installs wrappers into `~/.local/bin` and systemd `--user` timers (or a crontab block if systemd user services are unavailable). On macOS, it installs wrappers into `~/.local/bin` and user LaunchAgents (`launchd`).
+
+Make sure `~/.local/bin` is on your `PATH` (for example, add `export PATH="$HOME/.local/bin:$PATH"` to your shell profile), then:
 
 ```bash
 battery-log            # append one sample now (the scheduler runs this every minute at :00)
 battery-graph          # regenerate battery.html now (scheduler runs this every minute at :05)
 battery-explore        # interactive temporary explorer for historical ranges
 battery-thermal-log    # setup / scan / doctor / status / uninstall
+```
+
+If you choose a custom `--bin-dir`, run the commands from that directory instead.
+
+### Windows (PowerShell)
+
+```powershell
+# from the repository folder
+py bin\battery-thermal-log setup --dry-run    # scan sensors, existing install, data; print the exact plan
+py bin\battery-thermal-log setup              # review the plan, confirm y, install app + wrappers + scheduled tasks
+```
+
+If `py` is not available, use `python` instead. Setup creates Windows Task Scheduler tasks and writes command wrappers to `%LOCALAPPDATA%\battery-thermal-log\bin` (not added to `PATH` automatically). Run installed wrappers through Python:
+
+```powershell
+py "$env:LOCALAPPDATA\battery-thermal-log\bin\battery-log"            # append one sample now
+py "$env:LOCALAPPDATA\battery-thermal-log\bin\battery-graph"          # regenerate battery.html now
+py "$env:LOCALAPPDATA\battery-thermal-log\bin\battery-explore"        # interactive historical explorer
+py "$env:LOCALAPPDATA\battery-thermal-log\bin\battery-thermal-log" status
 ```
 
 Open the dashboard at the printed path — by default:
@@ -66,6 +127,9 @@ Open the dashboard at the printed path — by default:
 ### What setup shows and changes
 
 `setup` first prints a **scan** (what sensors/providers are available, what is optional/missing, existing data/install/scheduler) and a numbered **plan** of every change. Nothing is written until you confirm; `--dry-run` stops after the plan.
+
+<details>
+<summary><strong>Show the typical Linux plan and useful setup flags</strong></summary>
 
 Typical Linux plan:
 
@@ -93,6 +157,8 @@ Useful setup flags:
 --no-verify               skip the initial sample/dashboard verification run
 ```
 
+</details>
+
 `battery-thermal-log scan` (or `doctor`) shows the same scan/plan without changing anything; `status` shows installed wrappers, CSV/dashboard state and scheduler; `uninstall [--keep-config] [--purge-data]` shows and applies an uninstall plan (data is kept by default; managed wrappers only are removed).
 
 ## Using the dashboard
@@ -111,7 +177,7 @@ Notes:
 - The page is a snapshot regenerated every minute by the scheduler; `Refresh` reloads the file from disk.
 - The default range adapts to the most recent continuous sampling run (30m → 1h → 3h), and your last view/range/series choices and theme are remembered in `localStorage`.
 
-## `battery-explore` — historical ranges on demand
+## Historical explorer: `battery-explore`
 
 ```bash
 battery-explore
@@ -135,11 +201,6 @@ Invalid input (unknown words, `32 Dec`, `Feb 30`, `2026-13-01`, reversed dates, 
 
 Explicit dates accept `YYYY-MM-DD`, `YYYY-MM-DD HH:MM`, `20 Nov 2026`, `Nov 20 2026 14:30`, etc. Date-only ends cover 23:59:59; a blank end at the explicit-date prompt means the same day 23:59.
 
-Resolution:
-- `auto` (default): 1-minute up to ~90,000 rows (≈60 days), 5-minute for longer ranges, 15-minute for multi-year ranges; `1m`, `5m`, `15m`, `1h` can be forced.
-- Aggregated buckets average charge/volts/watts/energy/fans, **max** temperatures (so peaks survive), keep the last full capacity, and take the majority AC/state. Coarse buckets stream without holding all raw rows in memory.
-- Temporary pages are clearly marked `Temporary exploration · … · delete this file when done` in the title, heading and footer; they have the same interactive features as the default dashboard.
-
 Non-interactive examples:
 
 ```bash
@@ -149,7 +210,17 @@ battery-explore --from "2026-12-01 00:00" --to "2026-12-01 12:00" --output /some
 battery-explore --data-dir ~/.local/share/battery-log --cache-dir /tmp/btl-cache
 ```
 
+<details>
+<summary><strong>Resolution, aggregation and browser-opening details</strong></summary>
+
+Resolution:
+- `auto` (default): 1-minute up to ~90,000 rows (≈60 days), 5-minute for longer ranges, 15-minute for multi-year ranges; `1m`, `5m`, `15m`, `1h` can be forced.
+- Aggregated buckets average charge/volts/watts/energy/fans, **max** temperatures (so peaks survive), keep the last full capacity, and take the majority AC/state. Coarse buckets stream without holding all raw rows in memory.
+- Temporary pages are clearly marked `Temporary exploration · … · delete this file when done` in the title, heading and footer; they have the same interactive features as the default dashboard.
+
 Browser opening on Linux tries `xdg-open`, then `gio open`, then native Chrome/Chromium/Firefox/Zen/Brave/Edge directly, capturing child stderr so Flatpak/sandbox errors never leak into the terminal. If all fail, it prints the path to open manually.
+
+</details>
 
 ## Other commands
 
@@ -162,6 +233,8 @@ battery-thermal-log {setup,scan,doctor,status,uninstall} [--help]
 ```
 
 All commands accept `--data-dir` and `--config`; environment variables `BTL_DATA_DIR`, `BTL_CACHE_DIR`, `BTL_CONFIG_FILE`, `BTL_INSTALL_DIR`, `BTL_BIN_DIR` override defaults.
+
+On Windows, invoke the installed wrappers through Python as shown in [Windows (PowerShell)](#windows-powershell).
 
 ## How it works
 
@@ -185,7 +258,9 @@ battery-explore ── load range / aggregate ── render_page ─┘  (tempor
 - **Watts** are derived from the energy delta between consecutive samples (20–180 s spans, ignoring implausible >300 W values), positive while discharging and negative while charging; first sample and post-boot samples leave watts blank.
 - **Boot events (Linux)**: a new kernel boot marks `boot_clean` / `boot_unclean` by inspecting the previous boot's journal tail, so sudden shutdowns are visible in the dashboard.
 
-### CSV schema (canonical, 19 columns)
+### CSV schema (19 columns)
+
+Canonical 19 columns, one row per sample:
 
 ```text
 epoch, iso, soc, volts, watts, ac, state, energy_wh, full_wh, event,
@@ -228,11 +303,12 @@ The logger/dashboard do not require T3 Code. If you use T3 Code, you can also as
 - **Dashboard shows "No samples in this window"**: the snapshot only embeds the last N days (`dashboard_days`, default 60). Use `battery-explore` for older ranges, or widen the time range.
 - **Browser has no `DecompressionStream`**: update to a current browser (Chrome/Edge 80+, Firefox 113+, Safari 16.4+).
 - **`Open in browser now?` fails**: the file is still generated; open the printed path manually. `battery-explore` has a native-browser fallback (Chrome/Chromium/Firefox/Zen/Brave/Edge) after `xdg-open`/`gio open`.
+- **Commands not found after setup**: on Linux/macOS make sure `~/.local/bin` is on your `PATH`; on Windows wrappers are in `%LOCALAPPDATA%\battery-thermal-log\bin` and are run through Python (`py ...`).
 - **Setup says the CSV header is unknown**: it refuses to modify unknown files. Move the file aside or restore the canonical/legacy header, then re-run setup.
 - **Changing data location after install**: edit `data_dir` in `config.json` (and re-run setup if you used the installer) or pass `--data-dir` / `BTL_DATA_DIR`.
 - **Uninstall**: `battery-thermal-log uninstall --dry-run` first; it removes scheduler entries, managed wrappers, installed app files and config, and keeps data unless `--purge-data`.
 
-## Development & tests
+## Development and tests
 
 ```bash
 python -m unittest discover -s tests -v
@@ -248,7 +324,8 @@ mkdir -p /tmp/btl-demo && cp examples/sample.csv /tmp/btl-demo/samples.csv
 # open /tmp/btl-demo/battery.html
 ```
 
-Repo layout:
+<details>
+<summary><strong>Repo layout</strong></summary>
 
 ```text
 battery_thermal_log/
@@ -267,7 +344,9 @@ tests/               unittest suite
 docs/                dashboard screenshots
 ```
 
-## Roadmap / contributing
+</details>
+
+## Roadmap and contributing
 
 Contributions and hardware reports are welcome, especially:
 - Testing the macOS and Windows providers/schedulers on real hardware and improving optional sensor support (SMC helpers, LibreHardwareMonitor setup/docs, smartctl).
