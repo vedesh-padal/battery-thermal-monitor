@@ -231,6 +231,46 @@ class SetupApplyTests(unittest.TestCase):
             self.assertTrue(custom.exists())
             self.assertEqual(custom.read_text(), "#!/bin/sh\necho mine\n")
 
+    def test_uninstall_auto_detects_cron_when_systemd_also_available(self):
+        with tempfile.TemporaryDirectory() as td:
+            dirs = self.make_env(td)
+            dirs["bin_dir"].mkdir(parents=True)
+            (dirs["install_dir"] / "app").mkdir(parents=True)
+            block = installer._cron_block(dirs["bin_dir"], platform="linux")
+
+            def fake_run(cmd, **kw):
+                if cmd[:2] == ["crontab", "-l"]:
+                    return SimpleNamespace(returncode=0, stdout="0 1 * * * echo hi\n" + block, stderr="")
+                return SimpleNamespace(returncode=0, stdout="running\n", stderr="")
+
+            def fake_which(name):
+                return {"systemctl": "/usr/bin/systemctl", "crontab": "/usr/bin/crontab"}.get(name)
+
+            uopts = make_opts(dry_run=True, scheduler="auto", **dirs)
+            with mock.patch.object(installer, "_systemd_units_dir", return_value=Path(td) / "empty-systemd"):
+                plan = installer.build_uninstall_plan(uopts, platform="linux", which=fake_which, run=fake_run)
+            self.assertEqual(plan["scheduler"], "cron")
+            kinds = [s["kind"] for s in plan["steps"]]
+            self.assertIn("cron_remove", kinds)
+            self.assertFalse(any("systemd" in s.get("title", "").lower() for s in plan["steps"]))
+
+    def test_uninstall_auto_detects_systemd_units(self):
+        with tempfile.TemporaryDirectory() as td:
+            dirs = self.make_env(td)
+            dirs["bin_dir"].mkdir(parents=True)
+            (dirs["install_dir"] / "app").mkdir(parents=True)
+            units = Path(td) / "systemd"
+            units.mkdir()
+            (units / "battery-log.timer").write_text("[Timer]\n")
+            uopts = make_opts(dry_run=True, scheduler="auto", **dirs)
+            fake_which = lambda n: "/usr/bin/systemctl" if n == "systemctl" else None
+            def fake_run(cmd, **kw):
+                return SimpleNamespace(returncode=0, stdout="running\n", stderr="")
+            with mock.patch.object(installer, "_systemd_units_dir", return_value=units):
+                plan = installer.build_uninstall_plan(uopts, platform="linux", which=fake_which, run=fake_run)
+            self.assertEqual(plan["scheduler"], "systemd")
+            self.assertTrue(any(s["kind"] == "remove_file" and str(units / "battery-log.timer") == s.get("path") for s in plan["steps"]))
+
     def test_rerun_setup_preserves_config_values(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

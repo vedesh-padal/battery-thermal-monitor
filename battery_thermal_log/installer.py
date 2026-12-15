@@ -885,6 +885,32 @@ def apply_setup_plan(plan, run=None, out=sys.stdout):
 
 
 # ---------- uninstall plan ----------
+def _detect_installed_schedulers(dirs, platform, which, run):
+    """Detect scheduler artifacts that actually belong to this installation."""
+    found = []
+    if platform == "linux":
+        sp = systemd_preview(dirs["bin_dir"], platform=platform, which=which, run=run)
+        if any(Path(f["path"]).exists() for f in sp["files"]):
+            found.append("systemd")
+    if platform == "macos":
+        lp = launchd_preview(dirs["bin_dir"], platform=platform, which=which, run=run)
+        if any(Path(f["path"]).exists() for f in lp["files"]):
+            found.append("launchd")
+    cp = cron_preview(dirs["bin_dir"], platform=platform, which=which, run=run)
+    if cp.get("existing_block"):
+        found.append("cron")
+    if platform == "windows" and which("schtasks"):
+        for task in (TASK_LOGGER, TASK_DASHBOARD):
+            try:
+                res = _run_capture(["schtasks", "/Query", "/TN", task], run=run, timeout=10)
+                if res.returncode == 0:
+                    found.append("schtasks")
+                    break
+            except Exception:
+                pass
+    return found
+
+
 def build_uninstall_plan(opts, platform=None, which=None, run=None):
     platform = platform or paths.platform_name()
     which = which or _which
@@ -893,31 +919,42 @@ def build_uninstall_plan(opts, platform=None, which=None, run=None):
     dirs = resolve_setup_dirs(opts, cfg, platform)
     existing = _existing_install(dirs, platform)
     scheduler_req = _opt(opts, "scheduler", "auto") or "auto"
-    scheduler, reason = detect_scheduler(scheduler_req, platform=platform, which=which, run=run)
-    spreview = scheduler_preview(scheduler, dirs["bin_dir"], platform=platform, which=which, run=run)
+    if scheduler_req == "auto":
+        schedulers = _detect_installed_schedulers(dirs, platform, which, run)
+        if schedulers:
+            scheduler = ", ".join(schedulers)
+            reason = "detected existing scheduler: " + scheduler
+        else:
+            scheduler = "none"
+            reason = "no installed battery-thermal-log scheduler found"
+    else:
+        scheduler, reason = detect_scheduler(scheduler_req, platform=platform, which=which, run=run)
+        schedulers = [scheduler] if scheduler not in ("none", "") else []
     keep_config = bool(_opt(opts, "keep_config", False))
     purge_data = bool(_opt(opts, "purge_data", False))
     steps = []
-    if scheduler == "systemd":
-        pre = [{"cmd": ["systemctl", "--user", "stop", "battery-log.timer", "battery-graph.timer"], "ignore_failure": True, "label": "Stop battery timers"}]
-        pre += [{"cmd": ["systemctl", "--user", "disable", "battery-log.timer", "battery-graph.timer"], "ignore_failure": True, "label": "Disable battery timers"}]
-        steps.append({"kind": "run_cmds", "title": "Stop/disable systemd user timers", "commands": pre})
-        for step in spreview["files"]:
-            steps.append({"kind": "remove_file", "title": "Remove %s" % step["description"], "path": step["path"]})
-        steps.append({"kind": "run_cmds", "title": "Reload systemd user units", "commands": [{"cmd": ["systemctl", "--user", "daemon-reload"], "ignore_failure": True, "label": "Reload systemd user units"}]})
-    elif scheduler == "cron":
-        steps.append({"kind": "cron_remove", "title": "Remove battery-thermal-log crontab block", "detail": "Other crontab lines are preserved."})
-    elif scheduler == "launchd":
-        uid = os.getuid() if hasattr(os, "getuid") else 501
-        for step in spreview["files"]:
-            steps.append({"kind": "run_cmds", "title": "Unload launchd agent %s" % Path(step["path"]).name,
-                          "commands": [{"cmd": ["launchctl", "bootout", "gui/%s" % uid, step["path"]], "ignore_failure": True, "label": "Unload %s" % Path(step["path"]).name}]})
-            steps.append({"kind": "remove_file", "title": "Remove %s" % Path(step["path"]).name, "path": step["path"]})
-    elif scheduler == "schtasks":
-        steps.append({"kind": "run_cmds", "title": "Delete Windows scheduled tasks", "commands": [
-            {"cmd": ["schtasks", "/Delete", "/TN", TASK_LOGGER, "/F"], "ignore_failure": True, "label": "Delete logger task"},
-            {"cmd": ["schtasks", "/Delete", "/TN", TASK_DASHBOARD, "/F"], "ignore_failure": True, "label": "Delete dashboard task"},
-        ]})
+    for sched in schedulers:
+        spreview = scheduler_preview(sched, dirs["bin_dir"], platform=platform, which=which, run=run)
+        if sched == "systemd":
+            pre = [{"cmd": ["systemctl", "--user", "stop", "battery-log.timer", "battery-graph.timer"], "ignore_failure": True, "label": "Stop battery timers"}]
+            pre += [{"cmd": ["systemctl", "--user", "disable", "battery-log.timer", "battery-graph.timer"], "ignore_failure": True, "label": "Disable battery timers"}]
+            steps.append({"kind": "run_cmds", "title": "Stop/disable systemd user timers", "commands": pre})
+            for step in spreview["files"]:
+                steps.append({"kind": "remove_file", "title": "Remove %s" % step["description"], "path": step["path"]})
+            steps.append({"kind": "run_cmds", "title": "Reload systemd user units", "commands": [{"cmd": ["systemctl", "--user", "daemon-reload"], "ignore_failure": True, "label": "Reload systemd user units"}]})
+        elif sched == "cron":
+            steps.append({"kind": "cron_remove", "title": "Remove battery-thermal-log crontab block", "detail": "Other crontab lines are preserved."})
+        elif sched == "launchd":
+            uid = os.getuid() if hasattr(os, "getuid") else 501
+            for step in spreview["files"]:
+                steps.append({"kind": "run_cmds", "title": "Unload launchd agent %s" % Path(step["path"]).name,
+                              "commands": [{"cmd": ["launchctl", "bootout", "gui/%s" % uid, step["path"]], "ignore_failure": True, "label": "Unload %s" % Path(step["path"]).name}]})
+                steps.append({"kind": "remove_file", "title": "Remove %s" % Path(step["path"]).name, "path": step["path"]})
+        elif sched == "schtasks":
+            steps.append({"kind": "run_cmds", "title": "Delete Windows scheduled tasks", "commands": [
+                {"cmd": ["schtasks", "/Delete", "/TN", TASK_LOGGER, "/F"], "ignore_failure": True, "label": "Delete logger task"},
+                {"cmd": ["schtasks", "/Delete", "/TN", TASK_DASHBOARD, "/F"], "ignore_failure": True, "label": "Delete dashboard task"},
+            ]})
     for name in WRAPPER_MODULES:
         p = Path(dirs["bin_dir"]) / name
         if p.exists():
