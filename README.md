@@ -61,10 +61,12 @@ Click any screenshot to open the full-resolution image. Dark mode shows the full
 | Platform | Battery / AC | Temperatures | Fans | GPU | Scheduler | Status |
 | --- | --- | --- | --- | --- | --- | --- |
 | **Linux** | sysfs `power_supply` auto-discovery | hwmon: `coretemp`, `k10temp`/`zenpower`, `pch_*`, `iwlwifi`, NVMe `Composite`, CPU thermal-zone fallback; AMD/Nouveau hwmon | any hwmon `fan*_input` (HP, ASUS, ThinkPad, Dell, generic; first two) | `nvidia-smi` (only while awake), `amdgpu`/`nouveau` hwmon | systemd `--user` timers, crontab fallback | **Tested** on Ubuntu 26.04 (HP Omen 15: coretemp, 3 NVMe, NVIDIA RTX 2060, HP fans). Other systemd distros and laptops should work via auto-discovery; non-systemd distros can use cron. |
-| **macOS** | `pmset -g batt`, `ioreg` for voltage/energy estimates | CPU via optional `osx-cpu-temp`; GPU via `nvidia-smi` if present | not yet (needs SMC helper) | `nvidia-smi` | user LaunchAgents (`launchd`) | **Experimental** — parser/plan tested, not yet tested on physical macOS hardware. |
+| **macOS** | `pmset -g batt`, `ioreg` for voltage/energy estimates | CPU via optional Intel-only `osx-cpu-temp`; GPU via `nvidia-smi` if present | not yet (needs SMC helper) | `nvidia-smi` | user LaunchAgents (`launchd`) | **Experimental** — battery/AC/voltage verified on Apple Silicon M1; CPU/GPU/fan/NVMe sensors stay blank unless an optional/working helper is available; installer/scheduler still needs real-hardware verification. |
 | **Windows** | PowerShell CIM `Win32_Battery` + `root/wmi` battery classes | Optional **LibreHardwareMonitor** WMI (`root/LibreHardwareMonitor`): CPU, GPU, NVMe/drives | Optional LibreHardwareMonitor WMI | `nvidia-smi` or LHM | Task Scheduler (`schtasks`) | **Experimental** — parser/plan tested, not yet tested on physical Windows hardware. |
 
 Requirements: Python **3.10+**, a modern browser for the dashboard (anything with `DecompressionStream`: current Chrome/Edge, Firefox 113+, Safari 16.4+), and **no root/admin** for Linux logging. macOS/Windows are best-effort portable providers; Linux was the original target and is the tested path.
+
+**macOS sensor notes:** Battery charge, AC state, voltage and energy/full-capacity estimates come from `pmset` and `ioreg` and work on Apple Silicon without extra tools. There is no generic built-in macOS temperature API: `osx-cpu-temp` is Intel-only and reports `0.0°C` on Apple Silicon (such invalid readings are ignored and left blank). GPU readings use `nvidia-smi` only (Intel Macs with NVIDIA GPUs); NVMe SMART needs `smartctl` plus admin privileges and may not be available on Apple Silicon; WiFi/PCH are Linux-specific sensor labels; fan speeds need an SMC helper, and fanless models have no fan reading. Blank cells are expected when a helper is absent or unusable.
 
 ## Quick start
 
@@ -110,9 +112,11 @@ py "$env:LOCALAPPDATA\battery-thermal-log\bin\battery-thermal-log" status
 
 Open the dashboard at the printed path — by default:
 
-- Linux: `~/.local/share/battery-thermal-log/data/battery.html` (or the reused legacy `~/.local/share/battery-log/battery.html` if an existing `samples.csv` was found there)
+- Linux: `~/.local/share/battery-thermal-log/data/battery.html`
 - macOS: `~/Library/Application Support/battery-thermal-log/data/battery.html`
 - Windows: `%LOCALAPPDATA%\battery-thermal-log\data\battery.html`
+
+Scheduler jobs are user-level and silent; they run as short one-shot processes (no daemon) and persist across reboots by starting again when your user session logs in. They do not run before login because no root/admin service is installed. Linux systemd user timers use `Persistent=true` to catch a missed minute after downtime; macOS LaunchAgents use `RunAtLoad` with a 60-second interval; Windows uses Task Scheduler for the current user. Linux cron reports to `/dev/null`, macOS LaunchAgents discard output, and Windows wrappers run through `pythonw`; Linux systemd output goes to the user journal for debugging.
 
 ### What setup shows and changes
 
@@ -288,7 +292,7 @@ The logger/dashboard do not require T3 Code. If you use T3 Code, you can also as
 
 ## Troubleshooting
 
-- **No sensors found / missing temperatures**: run `battery-thermal-log scan`. Missing sensors simply stay blank. On Linux, check `ls /sys/class/hwmon/hwmon*/name` and `/sys/class/power_supply/`. On Windows, install/run LibreHardwareMonitor with WMI enabled for CPU/NVMe/fan sensors.
+- **No sensors found / missing temperatures**: run `battery-thermal-log scan`. Missing sensors simply stay blank. On Linux, check `ls /sys/class/hwmon/hwmon*/name` and `/sys/class/power_supply/`. On macOS, battery values come from `pmset`/`ioreg`; `osx-cpu-temp` is Intel-only, NVIDIA-only GPU and `smartctl` NVMe readings do not apply to Apple Silicon, and WiFi/PCH/fans require unavailable platform helpers. On Windows, install/run LibreHardwareMonitor with WMI enabled for CPU/NVMe/fan sensors.
 - **NVIDIA GPU temperature is missing**: it is only sampled while the GPU is not suspended, so sampling never wakes a sleeping dGPU and drains battery. It also requires `nvidia-smi` on `PATH`.
 - **Dashboard shows "No samples in this window"**: the snapshot only embeds the last N days (`dashboard_days`, default 60). Use `battery-explore` for older ranges, or widen the time range.
 - **Browser has no `DecompressionStream`**: update to a current browser (Chrome/Edge 80+, Firefox 113+, Safari 16.4+).
@@ -304,7 +308,7 @@ The logger/dashboard do not require T3 Code. If you use T3 Code, you can also as
 python -m unittest discover -s tests -v
 ```
 
-The suite covers schema migration, Linux sysfs auto-discovery (with a fake sysfs tree), macOS/Windows parsers and injected runners, logger watts/boot/skip/repair and concurrent-run locking behavior, dashboard aggregation/embedding/empty data/state classification/gap scaling, explore phrase parsing/errors/reversed-date handling/prune/non-interactive generation, and installer plan/apply/uninstall/preflight/config-preservation/scheduler-detection behavior with fake schedulers and filesystem isolation.
+The suite covers schema migration, Linux sysfs auto-discovery (with a fake sysfs tree), macOS/Windows parsers and injected runners (including macOS not-charging state and invalid Apple Silicon 0.0°C readings), logger watts/boot/skip/repair and concurrent-run locking behavior, dashboard aggregation/embedding/empty data/state classification/gap scaling, explore phrase parsing/errors/reversed-date handling/prune/non-interactive generation, and installer plan/apply/uninstall/preflight/config-preservation/scheduler-detection behavior with fake schedulers and filesystem isolation.
 
 Try the dashboard locally against the bundled synthetic day of data:
 
