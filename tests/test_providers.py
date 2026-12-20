@@ -176,6 +176,8 @@ class MacOSParseTests(unittest.TestCase):
         out = parse_pmset("Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t100%; charged; 0:00 remaining present: true\n")
         self.assertEqual(out["state"], "full")
         self.assertEqual(out["ac"], 1)
+        out = parse_pmset("Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t76%; AC attached; not charging present: true\n")
+        self.assertEqual(out, {"soc": 76.0, "state": "not charging", "ac": 1})
         self.assertEqual(parse_pmset("")["soc"], None)
 
     def test_ioreg_and_temp_parsing(self):
@@ -188,6 +190,27 @@ class MacOSParseTests(unittest.TestCase):
         self.assertEqual(parse_temp_output("54.5°C\n"), 54.5)
         self.assertIsNone(parse_temp_output("n/a"))
         self.assertIsNone(parse_temp_output("999"))
+        self.assertIsNone(parse_temp_output("0.0°C\n"))
+        self.assertIsNone(parse_temp_output("-5.0°C\n"))
+
+    def test_apple_silicon_zero_cpu_temp_is_ignored(self):
+        def fake_run(cmd, **kw):
+            name = os.path.basename(cmd[0])
+            if name == "pmset":
+                return SimpleNamespace(returncode=0, stdout="Now drawing from 'AC Power'\n -InternalBattery-0\t76%; AC attached; not charging present: true\n", stderr="")
+            if name == "ioreg":
+                return SimpleNamespace(returncode=0, stdout='"Voltage" = 12000\n', stderr="")
+            if name == "osx-cpu-temp":
+                return SimpleNamespace(returncode=0, stdout="0.0°C\n", stderr="")
+            return SimpleNamespace(returncode=1, stdout="", stderr="")
+        p = MacOSProvider({"include_gpu": False}, which=lambda n: "/usr/bin/osx-cpu-temp" if n == "osx-cpu-temp" else None, run=fake_run)
+        s = p.read()
+        self.assertEqual(s.state, "not charging")
+        self.assertEqual(s.ac, 1)
+        self.assertIsNone(s.temps["cpu_c"])
+        probe = p.probe()
+        self.assertFalse(any("CPU temperature" in f for f in probe["found"]))
+        self.assertTrue(any("osx-cpu-temp" in m for m in probe["missing"]))
 
     def test_provider_uses_injected_runner(self):
         def fake_run(cmd, **kw):

@@ -2,9 +2,10 @@
 
 Battery and AC state come from `pmset -g batt` (with optional `ioreg` for
 voltage / energy estimates). CPU temperature is best-effort via the optional
-`osx-cpu-temp` helper and GPU temperature via `nvidia-smi` if present. Fans
-and NVMe SMART sensors are not exposed without extra privileged tools, so
-those columns stay blank rather than failing.
+`osx-cpu-temp` helper (Intel-only; it returns 0.0 on Apple Silicon, which is
+ignored) and GPU temperature via `nvidia-smi` if present. Fans and NVMe SMART
+sensors are not exposed without extra privileged tools, so those columns stay
+blank rather than failing.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from .base import BaseProvider, RawSample, probe_result
 from ..schema import FAN_KEYS, TEMP_KEYS
 
 PMSET_DRAW_RE = re.compile(r"Now drawing from '([^']+)'")
-PMSET_BATT_RE = re.compile(r"(\d+)%;\s*([^;]+);")
+PMSET_BATT_RE = re.compile(r"(\d+)%;\s*([^\n]+)")
 
 
 def parse_pmset(text):
@@ -38,19 +39,19 @@ def parse_pmset(text):
             out["soc"] = float(m.group(1))
         except ValueError:
             pass
-        token = m.group(2).strip().lower()
-        if "discharg" in token:
-            out["state"] = "discharging"
-        elif token in ("charged", "full") or "charged" in token:
-            out["state"] = "full"
-        elif "finish" in token and "charg" in token:
-            out["state"] = "charging"
-        elif "charg" in token and "not" not in token:
-            out["state"] = "charging"
-        elif "not charg" in token:
+        rest = m.group(2).strip().lower()
+        if "not charging" in rest or "not charg" in rest or "ac attached" in rest:
             out["state"] = "not charging"
+        elif "discharg" in rest:
+            out["state"] = "discharging"
+        elif "charged" in rest or re.search(r"\bfull\b", rest):
+            out["state"] = "full"
+        elif "finish" in rest and "charg" in rest:
+            out["state"] = "charging"
+        elif "charg" in rest and "not" not in rest:
+            out["state"] = "charging"
         else:
-            out["state"] = token
+            out["state"] = rest.split(";")[0].strip()
     if out["state"]:
         if out["ac"] is None:
             if out["state"] in ("charging", "full", "not charging"):
@@ -101,7 +102,9 @@ def parse_temp_output(text):
         v = float(m.group(1))
     except ValueError:
         return None
-    return v if -40.0 <= v <= 200.0 else None
+    # Apple Silicon tools such as osx-cpu-temp return 0.0°C when the Intel
+    # sensor keys are absent; reject impossible readings rather than logging 0.
+    return v if 0.0 < v <= 150.0 else None
 
 
 class MacOSProvider(BaseProvider):
@@ -176,18 +179,21 @@ class MacOSProvider(BaseProvider):
             missing.append("battery (pmset -g batt returned no battery data)")
         if sample.volts is not None:
             found.append("Battery voltage / energy estimates (ioreg)")
-        if "cpu_c" in sample.temps and sample.temps.get("cpu_c") is not None:
+        cpu_helper = self._which("osx-cpu-temp")
+        if sample.temps.get("cpu_c") is not None:
             found.append("CPU temperature: osx-cpu-temp = %.1f°C" % sample.temps["cpu_c"])
+        elif cpu_helper:
+            missing.append("CPU temperature (`osx-cpu-temp` returned no usable reading — it is Intel-only and reports 0.0 on Apple Silicon)")
         else:
-            missing.append("CPU temperature (install optional `osx-cpu-temp`; macOS has no generic built-in sensor API)")
+            missing.append("CPU temperature (optional `osx-cpu-temp` is Intel-only; macOS has no generic built-in sensor API)")
         if sample.temps.get("gpu_c") is not None:
             found.append("GPU temperature: nvidia-smi = %.1f°C" % sample.temps["gpu_c"])
         elif self.config.get("include_gpu", True):
-            missing.append("GPU temperature (nvidia-smi not found or no supported GPU)")
+            missing.append("GPU temperature (nvidia-smi not found or unavailable; Apple Silicon GPUs are not supported)")
         if self.config.get("include_fans", True):
             missing.append("Fan speeds (requires an SMC helper; not available in this provider yet)")
         missing.append("NVMe temperatures (requires smartctl/sudo; omitted)")
-        notes.append("macOS provider is implemented but requires community testing on real hardware.")
+        notes.append("macOS battery/AC/voltage verified on Apple Silicon M1; thermal/fan helpers remain optional and experimental.")
         return probe_result(self.name, self.display_name, "macos", sample, found, missing, notes)
 
     def boot_id(self):
